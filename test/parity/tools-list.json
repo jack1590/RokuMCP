@@ -742,7 +742,7 @@
   {
     "name": "roku_bsprof_capture",
     "title": "Capture .bsprof profile",
-    "description": "Capture a BrightScript Profiler (.bsprof) file from the running dev channel (LAN or Roku Cloud Emulator) by streaming port 8090 (/bsprof/channel.bsprof-status), then summarize it like analyze_bsprof mode=summary. The channel must be deployed with roku_deploy profile=true. With seconds and exitChannel=true (default) it presses Home after that time so the device ends the stream (endedBy \"device\"); endedBy \"cut\" or \"forced\" means the file has duration 0.",
+    "description": "Capture a BrightScript Profiler (.bsprof) file from the running dev channel (LAN or Roku Cloud Emulator) by streaming port 8090 (/bsprof/channel.bsprof-status), then summarize it like analyze_bsprof mode=summary. The channel must be deployed with roku_deploy profile=true. The device buffers the profile from channel start, so the file also covers what ran before the capture began. With exitChannel=true (default) it presses Home after `seconds` so the device ends the stream (endedBy \"device\"): the channel exits, so run roku_launch appId=dev before testing further. endedBy \"cut\" or \"forced\" means the file has duration 0. Cancelling the request stops the stream and keeps what was received. `file` is overwritten if it exists.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -755,12 +755,13 @@
           "type": "string"
         },
         "seconds": {
-          "description": "Capture length in seconds. Without it the capture runs until the channel exits.",
           "type": "number",
-          "exclusiveMinimum": 0
+          "exclusiveMinimum": 0,
+          "maximum": 600,
+          "description": "Required. How long to stream before pressing Home (or cutting the stream), in seconds; at most 600."
         },
         "file": {
-          "description": "Absolute path of the .bsprof to write (default: a timestamped file in the OS temp directory)",
+          "description": "Absolute path of the .bsprof to write; an existing file is overwritten (default: a timestamped file in the OS temp directory)",
           "type": "string"
         },
         "exitChannel": {
@@ -768,6 +769,9 @@
           "type": "boolean"
         }
       },
+      "required": [
+        "seconds"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "annotations": {

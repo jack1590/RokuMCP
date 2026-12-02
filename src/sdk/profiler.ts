@@ -173,9 +173,8 @@ export function compareProfiles(options: ProfileFilters & { beforePath: string; 
 /** The roku-perf target for a resolved device: the LAN host, or the Cloud Device Instance API and the RCE token. */
 export function perfTarget(target: RokuTarget): PerfTarget {
   if (!target.rce) return { host: target.host! };
-  const instanceUrl = target.rce.device.running_device?.instance_api_url;
-  if (!instanceUrl) throw new RokuError('not_running', `${target.label} has no running Run. Start it with roku_rce_start first.`);
-  return { instanceUrl, token: process.env.ROKU_RCE_TOKEN ?? '' };
+  // resolveTarget already required a running Run and ROKU_RCE_TOKEN; instance.url is normalized (https://) and checked.
+  return { instanceUrl: target.rce.instance.url, token: process.env.ROKU_RCE_TOKEN! };
 }
 
 export interface CaptureProfileOptions extends TargetParams {
@@ -187,6 +186,8 @@ export interface CaptureProfileOptions extends TargetParams {
   exitChannel?: boolean;
   /** SDK only (port-forwarded devices, tests): LAN profiler and ECP ports. */
   ports?: Pick<LanTarget, 'profilerPort' | 'ecpPort'>;
+  /** Aborting it stops the stream and keeps what was received (endedBy "aborted"). */
+  signal?: AbortSignal;
 }
 
 /** Streams a .bsprof from the running dev channel, then summarizes it with analyzeProfile. */
@@ -196,7 +197,7 @@ export async function captureProfile(options: CaptureProfileOptions): Promise<{ 
   const out = options.file ?? path.join(os.tmpdir(), `roku-bsprof-${Date.now()}.bsprof`);
   let capture: BsprofCaptureResult;
   try {
-    capture = await captureBsprof({ target: 'host' in pt ? { ...pt, ...options.ports } : pt, out, seconds: options.seconds, exitChannel: options.exitChannel ?? true });
+    capture = await captureBsprof({ target: 'host' in pt ? { ...pt, ...options.ports } : pt, out, seconds: options.seconds, exitChannel: options.exitChannel ?? true, signal: options.signal });
   } catch (error) {
     if (!(error instanceof PerfError)) throw error;
     const hint =

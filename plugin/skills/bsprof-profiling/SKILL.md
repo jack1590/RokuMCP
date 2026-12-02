@@ -7,12 +7,13 @@ description: Find a memory leak or a CPU hot path in a Roku channel from a Brigh
 
 ## Steps
 
-1. Enable profiling: `roku_deploy rootDir=<build> profile=true`. It adds `bsprof_enable=1` and `bsprof_data_dest=network` (plus `bsprof_enable_mem=1` and `bsprof_enable_lines=1`) to the zipped manifest only; the manifest on disk is not changed.
-2. Reproduce the scenario on the device, then `roku_bsprof_capture seconds=<n> file=<project>/profiles/after.bsprof`. It streams port 8090 (`/bsprof/channel.bsprof-status`) on a LAN or Cloud Device, presses Home after `seconds` so the device ends the stream, and returns the capture plus a summary.
-3. Check the file: `bsprof_info filePath=<path>` (header only, instant even at 600+ MB; duration reads 0 here).
-4. Start broad: `analyze_bsprof mode=summary`.
-5. Drill in only where the summary points: `mode=memory` (retained bytes, leaks) or `mode=cpu` (self time). Narrow with `top`, `filterModule`, `excludeModule` (e.g. `roku_ads_lib`), `threshold`.
-6. Regressions: `compare_bsprof beforePath=... afterPath=...`.
+1. Deploy with profiling: `roku_deploy rootDir=<build> profile=true`. It adds `bsprof_enable=1` and `bsprof_data_dest=network` (plus `bsprof_enable_mem=1` and `bsprof_enable_lines=1`) to the zipped manifest only; the manifest on disk is not changed. The deploy launches the channel; after a later Home, use `roku_launch appId=dev`.
+2. Reproduce the scenario on the device. The device buffers the profile from channel start, so you can capture after reproducing.
+3. Capture: `roku_bsprof_capture seconds=<n> file=<project>/profiles/after.bsprof` (`seconds` is required, at most 600). It streams port 8090 (`/bsprof/channel.bsprof-status`) on a LAN or Cloud Device, presses Home after `seconds` so the device ends the stream, and returns the capture plus a summary. The channel exits: run `roku_launch appId=dev` before testing further.
+4. Check the file: `bsprof_info filePath=<path>` (header only, instant even at 600+ MB; duration reads 0 here).
+5. Start broad: `analyze_bsprof mode=summary`.
+6. Drill in only where the summary points: `mode=memory` (retained bytes, leaks) or `mode=cpu` (self time). Narrow with `top`, `filterModule`, `excludeModule` (e.g. `roku_ads_lib`), `threshold`.
+7. Regressions: `compare_bsprof beforePath=... afterPath=...`.
 
 ### In code mode (`roku_run`)
 
@@ -22,7 +23,7 @@ const diff = await roku.profile.compare({ beforePath: 'profiles/before.bsprof', 
 return { leaks: summary.report.topMemoryLeaks, diff: diff.diff };
 ```
 
-`roku.profile.capture({ seconds: 20 })` captures from the running channel into `roku-run/`; raise the `roku_run` `timeoutMs` for longer captures. Read paths must be inside the server's working directory.
+Capture in a script: `roku_run timeoutMs=60000` with `await roku.profile.capture({ seconds: 45 })`. It writes to `roku-run/`. `seconds` is required and capped one second below the run's `timeoutMs` (30 s by default), and the capture stops when the run ends. Read paths must be inside the server's working directory.
 
 ### From a shell (`rokuctl`)
 

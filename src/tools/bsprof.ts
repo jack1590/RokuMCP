@@ -12,20 +12,22 @@ export function registerBsprofTools(server: McpServer): void {
       annotations: WRITES,
       description:
         'Capture a BrightScript Profiler (.bsprof) file from the running dev channel (LAN or Roku Cloud Emulator) by streaming port 8090 (/bsprof/channel.bsprof-status), then summarize it like analyze_bsprof mode=summary. The channel must be deployed with roku_deploy profile=true. ' +
-        'With seconds and exitChannel=true (default) it presses Home after that time so the device ends the stream (endedBy "device"); endedBy "cut" or "forced" means the file has duration 0.',
+        'The device buffers the profile from channel start, so the file also covers what ran before the capture began. ' +
+        'With exitChannel=true (default) it presses Home after `seconds` so the device ends the stream (endedBy "device"): the channel exits, so run roku_launch appId=dev before testing further. endedBy "cut" or "forced" means the file has duration 0. ' +
+        'Cancelling the request stops the stream and keeps what was received. `file` is overwritten if it exists.',
       inputSchema: {
         ...targetParams,
-        seconds: z.number().positive().optional().describe('Capture length in seconds. Without it the capture runs until the channel exits.'),
-        file: z.string().optional().describe('Absolute path of the .bsprof to write (default: a timestamped file in the OS temp directory)'),
+        seconds: z.number().positive().max(600).describe('Required. How long to stream before pressing Home (or cutting the stream), in seconds; at most 600.'),
+        file: z.string().optional().describe('Absolute path of the .bsprof to write; an existing file is overwritten (default: a timestamped file in the OS temp directory)'),
         exitChannel: z
           .boolean()
           .optional()
           .describe('After seconds, press Home so the device closes the profile cleanly (default true). false cuts the stream instead, which leaves duration 0.'),
       },
     },
-    async (params) => {
+    async (params, extra) => {
       try {
-        const { capture, summary, analysisError } = await sdk.captureProfile(params);
+        const { capture, summary, analysisError } = await sdk.captureProfile({ ...params, signal: extra.signal });
         const content = [{ type: 'text' as const, text: jsonify(capture) }];
         content.push({ type: 'text' as const, text: analysisError ? `Analysis failed: ${analysisError}` : jsonify(summary) });
         return { content };
