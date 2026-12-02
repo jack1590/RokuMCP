@@ -13,7 +13,7 @@ This plugin adds the [`roku-mcp`](https://www.npmjs.com/package/roku-mcp) MCP se
 ## What the plugin runs, sends and fetches
 
 - **Runs:** one local stdio MCP server, started as `npx -y roku-mcp@<exact version>`. The version is pinned in `.mcp.json` and matches the plugin version. The plugin folder contains no scripts, hooks or package files.
-- **Fetches:** `npx` downloads that pinned `roku-mcp` release and its dependencies from the npm registry on first start. Node 18 or later is required.
+- **Fetches:** `npx` downloads that pinned `roku-mcp` release and its dependencies from the npm registry on first start. Node.js 22 or later is required.
 - **Sends:** requests to the Roku device you target on your local network; requests to Roku Cloud Emulator (`https://api.rce.roku.com` and `*.rce.roku.com`) only when you use a Cloud Device; requests to stream URLs that you pass to the stream diagnosis tool. There is no telemetry.
 
 ## Settings

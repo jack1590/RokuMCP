@@ -84,6 +84,7 @@ export const COMMANDS: Command[] = [
   { name: 'profile.analyze', tool: 'analyze_bsprof', positional: ['filePath', 'mode'], run: sdk.analyzeProfile },
   { name: 'profile.compare', tool: 'compare_bsprof', positional: ['beforePath', 'afterPath'], run: sdk.compareProfiles },
   { name: 'profile.info', tool: 'bsprof_info', positional: ['filePath'], run: (o: { filePath: string }) => sdk.readHeaderInfo(o.filePath) },
+  { name: 'profile.capture', tool: 'roku_bsprof_capture', run: sdk.captureProfile },
   { name: 'perfetto.enable', tool: 'roku_perfetto_enable', run: sdk.perfettoEnable },
   { name: 'perfetto.start', tool: 'roku_perfetto_start', session: true, run: sdk.perfettoStart },
   { name: 'perfetto.stop', tool: 'roku_perfetto_stop', session: true, run: sdk.perfettoStop },

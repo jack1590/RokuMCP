@@ -32,6 +32,10 @@
         "stagingDir": {
           "description": "Scratch folder roku-deploy empties, fills and deletes. Defaults to a unique temp folder; must not be rootDir, inside it, or contain it.",
           "type": "string"
+        },
+        "profile": {
+          "description": "Enable the BrightScript Profiler for roku_bsprof_capture: adds bsprof_enable=1, bsprof_data_dest=network, bsprof_enable_mem=1 and bsprof_enable_lines=1 to the zipped manifest. The manifest on disk is not changed.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -729,6 +733,49 @@
     },
     "annotations": {
       "readOnlyHint": true,
+      "destructiveHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "roku_bsprof_capture",
+    "title": "Capture .bsprof profile",
+    "description": "Capture a BrightScript Profiler (.bsprof) file from the running dev channel (LAN or Roku Cloud Emulator) by streaming port 8090 (/bsprof/channel.bsprof-status), then summarize it like analyze_bsprof mode=summary. The channel must be deployed with roku_deploy profile=true. The device buffers the profile from channel start, so the file also covers what ran before the capture began. With exitChannel=true (default) it presses Home after `seconds` so the device ends the stream (endedBy \"device\"): the channel exits, so run roku_launch appId=dev before testing further. endedBy \"cut\" or \"forced\" means the file has duration 0. Cancelling the request stops the stream and keeps what was received. `file` is overwritten if it exists.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "IP address or hostname of a Roku device on the LAN. Takes precedence over rceDevice and ROKU_RCE_DEVICE.",
+          "type": "string"
+        },
+        "rceDevice": {
+          "description": "Roku Cloud Emulator Cloud Device id or exact name (defaults to ROKU_RCE_DEVICE). The device must have a running Run (see roku_rce_start).",
+          "type": "string"
+        },
+        "seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 600,
+          "description": "Required. How long to stream before pressing Home (or cutting the stream), in seconds; at most 600."
+        },
+        "file": {
+          "description": "Absolute path of the .bsprof to write; an existing file is overwritten (default: a timestamped file in the OS temp directory)",
+          "type": "string"
+        },
+        "exitChannel": {
+          "description": "After seconds, press Home so the device closes the profile cleanly (default true). false cuts the stream instead, which leaves duration 0.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "seconds"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
       "destructiveHint": false
     },
     "execution": {

@@ -9,7 +9,10 @@ import { setRceClientFactory } from '../src/rce.js';
 import { buildServer } from '../src/index.js';
 import { runSnippet, sandboxSupported } from '../src/sandbox/run.js';
 import { FakeWorld, stubRce } from './helpers/fakes.js';
+import { isolateRokuEnv } from './helpers/env.js';
 import { buildBsprof } from './helpers/bsprof-fixture.js';
+
+isolateRokuEnv();
 
 const world = new FakeWorld();
 setRceClientFactory(() => stubRce(world));

@@ -22,7 +22,7 @@ The repo also ships as a plugin: the MCP server, workflow skills, and Cursor rul
 
 Claude Code asks for the device host and developer password when the plugin is enabled (the password is stored as sensitive). It also offers optional Roku Cloud Emulator settings: `ROKU_RCE_TOKEN` and `ROKU_RCE_PASSWORD` (both stored as sensitive) and `ROKU_RCE_DEVICE`.
 
-Both clients start the server with `npx -y roku-mcp@<version>`, pinned to the exact release that matches the plugin. The plugin folder contains no `package.json` and installs nothing itself: `npx` downloads that one published version from the npm registry on first start (Node 18+ and network access to registry.npmjs.org are required). On native Windows, if the client cannot start `npx` directly, use the manual configuration below with `"command": "cmd"` and `"args": ["/c", "npx", "-y", "roku-mcp"]`. Outside plugin mode, `ROKU_DEVICE_HOST` / `ROKU_DEVICE_PASSWORD` or a project `.env` still work.
+Both clients start the server with `npx -y roku-mcp@<version>`, pinned to the exact release that matches the plugin. The plugin folder contains no `package.json` and installs nothing itself: `npx` downloads that one published version from the npm registry on first start (Node.js 22+ and network access to registry.npmjs.org are required). On native Windows, if the client cannot start `npx` directly, use the manual configuration below with `"command": "cmd"` and `"args": ["/c", "npx", "-y", "roku-mcp"]`. Outside plugin mode, `ROKU_DEVICE_HOST` / `ROKU_DEVICE_PASSWORD` or a project `.env` still work.
 
 Configure your AI client below. Every platform uses the same launch line; only the config file and reload step change.
 
@@ -84,14 +84,14 @@ Reload the window (`Cmd+Shift+P` / `Ctrl+Shift+P` → **Developer: Reload Window
 
 **Verify:** open Copilot Chat, switch the chat-mode dropdown to **Agent**, and ask "what roku tools do you have?". You should see the full `roku_*` list. The MCP panel (`Cmd+Shift+P` → **MCP: List Servers**) should show `roku` as `Running`.
 
-**Troubleshoot:** if the server fails to start, run `npx -y roku-mcp --help` in a regular terminal first — that confirms Node 18+ and `npx` are working before VS Code launches it.
+**Troubleshoot:** if the server fails to start, run `npx -y roku-mcp --help` in a regular terminal first — that confirms Node.js 22+ and `npx` are working before VS Code launches it.
 
 </details>
 
 <details>
 <summary><strong>Claude Desktop</strong> — official Anthropic desktop app</summary>
 
-**Prerequisites:** Claude Desktop (latest from claude.ai/download), Node.js 18+ on `PATH`.
+**Prerequisites:** Claude Desktop (latest from claude.ai/download), Node.js 22+ on `PATH`.
 
 **Install:** edit your Claude Desktop config:
 
@@ -215,7 +215,7 @@ The agent will `roku_query_app_ui` to locate the node, grab the `uiElementId`, c
 
 ## Code mode
 
-Full mode (the default) exposes 46 tools, and each step of a flow (press, wait, check) is one tool call. Code mode exposes three tools and lets the agent write the whole flow as one short script:
+Full mode (the default) exposes 47 tools, and each step of a flow (press, wait, check) is one tool call. Code mode exposes three tools and lets the agent write the whole flow as one short script:
 
 | Tool | Purpose |
 |---|---|
@@ -244,7 +244,7 @@ The script runs in a separate Node.js process started with the [permission model
 - **Deploy:** `rootDir` must hold no secret file and no symlink. `files` and `stagingDir` cannot be set from a script.
 - **Perfetto SQL:** `roku.perfetto.query` is not available in a script, because `trace_processor` runs SQL with the server's rights (its SQLite can attach any database and overwrite files). Use `roku.perfetto.analyze`, or `query_perfetto` in full mode.
 - **Console patterns:** a script's `console.wait` and `console.capture` patterns run in V8's linear-time regex engine, so no backreferences or lookarounds; a pattern cannot stall the server.
-- **Limits:** 30 s by default (`timeoutMs`, at most 300 s), a 128 MB JavaScript heap, a 100 KiB return value, 64 KiB of logs, 1 MiB of arguments per call, at most 2 calls running at once across all runs (the rest queue and are dropped when their run ends; a call holds its slot until it finishes, at most 60 s, even if its script returned; waits such as `device.sleep`, `console.wait`, `rta.observe` and Cloud Device start and stop have their own limits, 8 at once per run and 64 across runs, with timeouts capped at 300 s and key delays at 10 s), and 5,000 calls per run. `stream.diagnose` from a script reads session files and manifests of at most 5 MiB, with a 15 s wall-clock fetch timeout.
+- **Limits:** 30 s by default (`timeoutMs`, at most 300 s), a 128 MB JavaScript heap, a 100 KiB return value, 64 KiB of logs, 1 MiB of arguments per call, at most 2 calls running at once across all runs (the rest queue and are dropped when their run ends; a call holds its slot until it finishes, at most 60 s, even if its script returned; waits such as `device.sleep`, `console.wait`, `rta.observe` and Cloud Device start and stop have their own limits, 8 at once per run and 64 across runs, with timeouts capped at 300 s and key delays at 10 s), and 5,000 calls per run. `stream.diagnose` from a script reads session files and manifests of at most 5 MiB, with a 15 s wall-clock fetch timeout. `profile.capture` from a script stops at 256 MiB and summarizes the file only up to 16 MiB.
 - **Billing:** `roku.rce.start` in a script starts a billed Cloud Device Run ($0.20 per hour, never stopped when idle). Stop it in `finally`. When `roku_run` kills a script (timeout, memory limit, crash), its `finally` never runs, so the server stops the Run each of that script's starts created, identified by its Run id, and only while it is still the device's current Run. A start still in progress is stopped as soon as it returns (up to about 5 minutes while the device boots), and the error message says so. Not covered: a start request that failed on the network while RCE created the Run anyway. roku-rce stops such a Run only if it appears within 5 s of the failed start; otherwise it bills until its max runtime, so check `roku_rce_status` after a failed start. A script that returns normally keeps its Run up on purpose. The server also stops the Runs it started when it shuts down.
 - **Known limits:**
   - **Network:** the script can open network connections (Node 22 does not restrict them). It never sees tokens or passwords, but it can send anything it can read (any non-secret file in the working directory, captured logs, UI dumps) to any host, and reach local services.
@@ -360,7 +360,7 @@ Tools that only read local files (`analyze_*`, `compare_*`, `query_perfetto`, `b
 
 | Tool | Description |
 |---|---|
-| `roku_deploy` | Sideload a Roku app; replaces the installed dev channel and cold-starts it. Stages in a temp folder (`stagingDir` overrides) so a project `bsconfig.json` can't make it wipe `rootDir` |
+| `roku_deploy` | Sideload a Roku app; replaces the installed dev channel and cold-starts it. Stages in a temp folder (`stagingDir` overrides) so a project `bsconfig.json` can't make it wipe `rootDir`. `profile: true` enables the BrightScript Profiler in the zipped manifest |
 | `roku_delete_dev_channel` | Delete the currently sideloaded developer channel |
 
 ### Discovery
@@ -481,11 +481,12 @@ Analyze `.bsprof` files generated by Roku devices. These tools use [bsprof-cli](
 
 | Tool | Description |
 |---|---|
+| `roku_bsprof_capture` | Capture a .bsprof from the running dev channel (LAN or RCE) and return the capture result plus an `analyze_bsprof` summary. Inputs: `seconds` (required, at most 600), `file`, `exitChannel` (default true: press Home so the device closes the profile; relaunch with `roku_launch appId=dev`). |
 | `analyze_bsprof` | Analyze a .bsprof file — memory leaks, CPU hot paths, full report, or summary. Supports filtering by module/file and sorting options. |
 | `compare_bsprof` | Compare two .bsprof profiles to detect regressions, improvements, new leaks, and resolved leaks. |
 | `bsprof_info` | Get header metadata (target name, device, firmware, format version, features) without full parsing. |
 
-To generate a `.bsprof` file, enable the profiler in your Roku app's `manifest` (`bs_prof_enabled=true`), run the app, and download the profile from `http://<device-ip>:8080`.
+To capture a `.bsprof` file, deploy with `roku_deploy profile=true` (it adds `bsprof_enable=1`, `bsprof_data_dest=network`, `bsprof_enable_mem=1` and `bsprof_enable_lines=1` to the zipped manifest; the manifest on disk is not changed), use the app, then run `roku_bsprof_capture`. It streams the profile from port 8090 (`/bsprof/channel.bsprof-status`) through [roku-perf](https://www.npmjs.com/package/roku-perf) on a LAN device or a Cloud Device. The device ends the stream when the channel exits, so the tool presses Home after `seconds` (required, at most 600); run `roku_launch appId=dev` afterwards to keep testing. A stream cut earlier (`exitChannel=false`) has duration 0. The device buffers the profile from channel start, so the capture also covers what ran before it began. roku-perf needs Node.js 22 or later.
 
 ### Perfetto Tracing
 
@@ -516,7 +517,7 @@ HAR exports from an HTTP proxy such as [roxy](https://github.com/oscarsanchez/ro
 
 ## Requirements
 
-- Node.js 18+ (22.13+ for code mode: its sandbox uses the stable permission model)
+- Node.js 22+ (roku-perf requires it; 22.13+ for code mode: its sandbox uses the stable permission model)
 - A Roku device with [Developer Mode](https://developer.roku.com/docs/developer-program/getting-started/developer-setup.md) enabled on the same network, or a Roku Cloud Emulator account (`ROKU_RCE_TOKEN`) with a Cloud Device
 - For screenshots and deploy: a sideloaded dev channel must be running
 

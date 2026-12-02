@@ -23,12 +23,18 @@ export function registerDeployTools(server: McpServer): void {
           .string()
           .optional()
           .describe('Scratch folder roku-deploy empties, fills and deletes. Defaults to a unique temp folder; must not be rootDir, inside it, or contain it.'),
+        profile: z
+          .boolean()
+          .optional()
+          .describe('Enable the BrightScript Profiler for roku_bsprof_capture: adds bsprof_enable=1, bsprof_data_dest=network, bsprof_enable_mem=1 and bsprof_enable_lines=1 to the zipped manifest. The manifest on disk is not changed.'),
       },
     },
     async (params) => {
       try {
         const result = await sdk.deploy(params);
-        const note = result.identical ? ' (the device reported the package as identical to the installed one)' : '';
+        const note =
+          (result.identical ? ' (the device reported the package as identical to the installed one)' : '') +
+          (params.profile ? ' with the BrightScript Profiler enabled (capture with roku_bsprof_capture)' : '');
         return ok(`Successfully deployed app from ${result.rootDir} to ${result.label}${note}`);
       } catch (error) {
         return fail('Deploy failed', error);

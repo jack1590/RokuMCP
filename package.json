@@ -46,6 +46,9 @@
     "prepare": "npm run build"
   },
   "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.28.0",
     "axios": "^1.13.6",
@@ -53,12 +56,14 @@
     "dotenv": "^17.3.1",
     "fast-xml-parser": "^5.7.0",
     "roku-deploy": "^3.16.3",
+    "roku-perf": "^0.1.0",
     "roku-perfetto": "^1.0.2",
     "roku-rce": "^1.0.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {
     "@types/node": "^25.5.0",
+    "jszip": "^3.10.2",
     "typescript": "^6.0.2"
   },
   "overrides": {

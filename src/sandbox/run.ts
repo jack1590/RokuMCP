@@ -28,6 +28,9 @@ export const RUN_LIMITS = {
   maxResultChars: 100 * 1024,
   maxArgChars: 1024 * 1024,
   maxParseBytes: 5 * 1024 * 1024,
+  /** profile.capture: largest .bsprof written, and largest one summarized right after the capture. */
+  maxCaptureBytes: 256 * 1024 * 1024,
+  maxSummaryBytes: 16 * 1024 * 1024,
   /** Calls running at once across all runs; more wait in a queue (CPU-heavy parses cannot pile up). */
   maxInFlight: 2,
   /** Longest a call holds a work slot. */
@@ -120,7 +123,7 @@ function childEnv(): NodeJS.ProcessEnv {
 }
 
 /** Calls that only wait (device, console, observer, Cloud Device start/stop): they use the wait lane. */
-const WAIT_CALLS = new Set(['device.sleep', 'console.wait', 'console.capture', 'console.captureStart', 'rta.observe', 'rce.start', 'rce.stop']);
+const WAIT_CALLS = new Set(['device.sleep', 'console.wait', 'console.capture', 'console.captureStart', 'rta.observe', 'rce.start', 'rce.stop', 'profile.capture']);
 
 interface Lane {
   max: number;
@@ -160,6 +163,8 @@ class Dispatcher {
   private waits = 0;
   /** Cloud Device starts this run made that may have created a Run. */
   private readonly rceStarts: Array<{ ref: string | undefined; runId?: number; outcome: Promise<boolean>; done: boolean }> = [];
+  /** Aborted when the run ends (return, timeout, kill): stops streams such as a profiler capture. */
+  private readonly ended = new AbortController();
 
   /**
    * After roku_run killed the script: stops each Cloud Device Run its starts created (in parallel,
@@ -224,6 +229,7 @@ class Dispatcher {
 
   close(): void {
     this.closed = true;
+    this.ended.abort();
     for (const lane of Object.values(LANES)) {
       for (let i = lane.queue.length - 1; i >= 0; i--) {
         if (lane.queue[i].owner === this) lane.queue.splice(i, 1)[0].resolve();
@@ -231,7 +237,7 @@ class Dispatcher {
     }
   }
 
-  constructor(private readonly policy: PathPolicy, private readonly target: TargetParams) {}
+  constructor(private readonly policy: PathPolicy, private readonly target: TargetParams, private readonly timeoutMs: number = RUN_LIMITS.defaultTimeoutMs) {}
 
   async dispatch(name: unknown, args: unknown): Promise<unknown> {
     if (++this.calls > RUN_LIMITS.maxCalls) throw new RokuError('too_many_calls', `More than ${RUN_LIMITS.maxCalls} calls in one run.`);
@@ -275,6 +281,14 @@ class Dispatcher {
     if (command.name === 'stream.diagnose') input.limits = { maxBytes: RUN_LIMITS.maxParseBytes, timeoutMs: 15_000 };
     // A snippet's regex runs on the server's event loop: linear time only (no ReDoS).
     if (command.name === 'console.wait' || command.name === 'console.capture') input.linear = true;
+    if (command.name === 'profile.capture') {
+      // Home is pressed after seconds: leave a second of the run for the device to end the stream.
+      input.seconds = Math.min(input.seconds as number, Math.max(this.timeoutMs - 1000, 500) / 1000);
+      input.signal = this.ended.signal;
+      // A script picks the host: bound the file on disk and the synchronous parse of the summary.
+      input.maxBytes = RUN_LIMITS.maxCaptureBytes;
+      input.analyzeMaxBytes = RUN_LIMITS.maxSummaryBytes;
+    }
     if (command.name === 'rce.start') return toPlain(await this.trackStart(command, input)).data;
     return toPlain(await command.run(input)).data;
   }
@@ -323,6 +337,7 @@ class Dispatcher {
     if ((command.name === 'console.capture-start' || command.name === 'console.capture') && input.file === undefined) {
       input.file = path.join(OUTPUT_DIR, 'logs', `capture-${Date.now()}.log`);
     }
+    if (command.name === 'profile.capture' && input.file === undefined) input.file = path.join(OUTPUT_DIR, `profile-${Date.now()}.bsprof`);
   }
 
   private fs(name: string, args: unknown[]): unknown {
@@ -377,7 +392,7 @@ export async function runSnippet(options: RunOptions): Promise<RunResult> {
   } catch (error) {
     return { ok: false, error: describeError(error), ...base };
   }
-  const dispatcher = new Dispatcher(policy, { host: options.host, rceDevice: options.rceDevice, password: options.password });
+  const dispatcher = new Dispatcher(policy, { host: options.host, rceDevice: options.rceDevice, password: options.password }, timeoutMs);
 
   const child = spawn(
     process.execPath,

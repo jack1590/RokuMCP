@@ -18,7 +18,7 @@ Whatever name the user gave this MCP server in their client config (typically `r
 | Inspection | `roku_screenshot`, `roku_query_app_ui`, `roku_query_sg_nodes`, `roku_find_node`, `roku_get_focused_node`, `roku_query_media_player` |
 | Debug console (port 8085) | `roku_console_connect`, `roku_console_send`, `roku_console_read`, `roku_console_disconnect`, `roku_console_capture_start`, `roku_console_wait`, `roku_console_capture_stop`, `roku_console_capture_status` |
 | Runtime UI editing (RTA, port 9000) | `roku_edit_node`, `roku_set_node_visible`, `roku_move_node`, `roku_focus_node`, `roku_remove_node`, `roku_create_node`, `roku_get_value`, `roku_observe_field` |
-| BrightScript profiler | `analyze_bsprof`, `compare_bsprof`, `bsprof_info` |
+| BrightScript profiler | `roku_bsprof_capture`, `analyze_bsprof`, `compare_bsprof`, `bsprof_info` |
 | Perfetto tracing (Roku OS 15.1+) | `roku_perfetto_enable`, `roku_perfetto_start`, `roku_perfetto_stop`, `analyze_perfetto`, `compare_perfetto`, `query_perfetto` |
 | Stream diagnosis | `roku_diagnose_stream` |
 | Roku Cloud Emulator (billed) | `roku_rce_list_devices`, `roku_rce_start`, `roku_rce_stop`, `roku_rce_status` |
@@ -177,7 +177,7 @@ When asked to deploy a workspace:
 
 ## Profiler & tracing
 
-- `.bsprof` (BrightScript Profiler) requires `bs_prof_enabled=true` in the channel's `manifest`. The file is downloadable from `http://<device-ip>:8080`. `analyze_bsprof` supports modes `memory|cpu|full|summary`; pair with `compare_bsprof` for regression detection.
+- `.bsprof` (BrightScript Profiler): deploy with `roku_deploy profile=true`, which adds `bsprof_enable=1` and `bsprof_data_dest=network` (plus `bsprof_enable_mem=1` and `bsprof_enable_lines=1`) to the zipped manifest; the manifest on disk is not changed. Then `roku_bsprof_capture seconds=<n>` streams the profile from port 8090 (`/bsprof/channel.bsprof-status`) on a LAN device or a Cloud Device, presses Home after that time so the device ends the stream, and returns the capture plus a summary. `seconds` is required (at most 600). The channel exits, so run `roku_launch appId=dev` before testing further. The device buffers the profile from channel start, so the file covers what ran before the capture began. A stream cut before the channel exits (`exitChannel=false`) has duration 0. `analyze_bsprof` supports modes `memory|cpu|full|summary`; pair with `compare_bsprof` for regression detection.
 - Perfetto needs Roku OS 15.1+ on a LAN device (it is not supported on Roku Cloud Emulator). Order is strict: `roku_perfetto_enable` → relaunch channel → `roku_perfetto_start` → interact with the app → `roku_perfetto_stop` → `analyze_perfetto` (modes `summary|frame-drops|key-events|observers|rendezvous|set-fields|threads`). `.trace` files also open in [ui.perfetto.dev](https://ui.perfetto.dev).
 - Use `query_perfetto` for custom PerfettoSQL when the canned modes don't answer the question.
 
