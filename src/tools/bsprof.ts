@@ -1,10 +1,40 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { READ_ONLY } from '../roku-config.js';
+import { READ_ONLY, WRITES, targetParams } from '../roku-config.js';
 import * as sdk from '../sdk/index.js';
 import { fail, jsonify } from './result.js';
 
 export function registerBsprofTools(server: McpServer): void {
+  server.registerTool(
+    'roku_bsprof_capture',
+    {
+      title: 'Capture .bsprof profile',
+      annotations: WRITES,
+      description:
+        'Capture a BrightScript Profiler (.bsprof) file from the running dev channel (LAN or Roku Cloud Emulator) by streaming port 8090 (/bsprof/channel.bsprof-status), then summarize it like analyze_bsprof mode=summary. The channel must be deployed with roku_deploy profile=true. ' +
+        'With seconds and exitChannel=true (default) it presses Home after that time so the device ends the stream (endedBy "device"); endedBy "cut" or "forced" means the file has duration 0.',
+      inputSchema: {
+        ...targetParams,
+        seconds: z.number().positive().optional().describe('Capture length in seconds. Without it the capture runs until the channel exits.'),
+        file: z.string().optional().describe('Absolute path of the .bsprof to write (default: a timestamped file in the OS temp directory)'),
+        exitChannel: z
+          .boolean()
+          .optional()
+          .describe('After seconds, press Home so the device closes the profile cleanly (default true). false cuts the stream instead, which leaves duration 0.'),
+      },
+    },
+    async (params) => {
+      try {
+        const { capture, summary, analysisError } = await sdk.captureProfile(params);
+        const content = [{ type: 'text' as const, text: jsonify(capture) }];
+        content.push({ type: 'text' as const, text: analysisError ? `Analysis failed: ${analysisError}` : jsonify(summary) });
+        return { content };
+      } catch (error) {
+        return fail('Capture failed', error);
+      }
+    },
+  );
+
   server.registerTool(
     'analyze_bsprof',
     {

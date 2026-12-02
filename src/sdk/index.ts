@@ -37,7 +37,7 @@ export {
   isCaptureActive,
 } from './console.js';
 export { editNode, setNodeVisible, moveNode, focusNode, removeNode, createNode, getValue, observeField } from './rta.js';
-export { analyzeProfile, compareProfiles, readHeaderInfo } from './profiler.js';
+export { analyzeProfile, compareProfiles, readHeaderInfo, captureProfile } from './profiler.js';
 export { perfettoEnable, perfettoStart, perfettoStop, analyzeTrace, compareTraces, queryTrace } from './perfetto.js';
 export { diagnoseStream } from './stream.js';
 export { listCloudDevices, cloudStatus, cloudStart, cloudStop } from './rce.js';
@@ -85,7 +85,7 @@ export function createRoku(defaults: TargetParams = {}) {
       getValue: b(rtaApi.getValue),
       observeField: b(rtaApi.observeField),
     },
-    profiler: { analyze: profiler.analyzeProfile, compare: profiler.compareProfiles, info: profiler.readHeaderInfo },
+    profiler: { analyze: profiler.analyzeProfile, compare: profiler.compareProfiles, info: profiler.readHeaderInfo, capture: b(profiler.captureProfile) },
     perfetto: {
       enable: b(perfetto.perfettoEnable),
       start: b(perfetto.perfettoStart),

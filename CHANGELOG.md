@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- `roku_bsprof_capture` (`profile.capture` in `rokuctl` and `roku_run`): streams a BrightScript Profiler capture from the running dev channel on port 8090 (`/bsprof/channel.bsprof-status`) through the [roku-perf](https://www.npmjs.com/package/roku-perf) library, on LAN devices and Cloud Devices. Inputs: `seconds`, `file` and `exitChannel`. With `exitChannel` (the default) it presses Home after `seconds`, so the device ends the stream and the profile keeps its duration. It returns the capture result (`path`, `bytes`, `endedBy`, `homeStatus`) and the `analyze_bsprof` summary of the file. roku-perf errors keep their code (`stream_http`, `connect`, `write`, ...); `stream_http` says to deploy with `profile=true`.
+- `roku_deploy profile=true` (`app.deploy` with `profile: true`): adds `bsprof_enable=1`, `bsprof_data_dest=network`, `bsprof_enable_mem=1` and `bsprof_enable_lines=1` to the manifest in the zipped package. The manifest on disk is not changed.
+
+### Fixed
+- The profiler docs (AGENTS.md, README, rules, the `bsprof-profiling` skill) named a manifest key `bs_prof_enabled` and port 8080 that do not exist. The keys are `bsprof_enable=1` and `bsprof_data_dest=network`, and the stream is port 8090 at `/bsprof/channel.bsprof-status`.
+
 ## [1.10.0] - 2026-11-27
 
 ### Added

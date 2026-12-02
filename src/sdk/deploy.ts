@@ -1,7 +1,9 @@
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { readFileSync, writeFileSync } from 'fs';
 import { rokuDeploy } from 'roku-deploy';
+import { withBsprof } from 'roku-perf';
 import { resolveTarget, type TargetParams } from '../roku-config.js';
 import { RokuError } from './errors.js';
 
@@ -22,7 +24,15 @@ export interface DeployOptions extends TargetParams {
   files?: string[];
   /** Scratch folder roku-deploy empties, fills and deletes; never rootDir, inside it, or containing it. */
   stagingDir?: string;
+  /** Adds the BrightScript Profiler keys (bsprof_enable=1, bsprof_data_dest=network) to the staged manifest; rootDir is untouched. */
+  profile?: boolean;
 }
+
+/** Rewrites the staged copy of the manifest for a profiler stream; roku-deploy calls it before zipping. */
+const profileManifest = ({ stagingDir }: { stagingDir: string }) => {
+  const manifest = path.join(stagingDir, 'manifest');
+  writeFileSync(manifest, withBsprof(readFileSync(manifest, 'utf8')));
+};
 
 /** Zips rootDir and sideloads it, replacing the dev channel and cold-starting it. */
 export async function deploy(options: DeployOptions): Promise<{ rootDir: string; label: string; identical: boolean }> {
@@ -55,12 +65,12 @@ export async function deploy(options: DeployOptions): Promise<{ rootDir: string;
   };
 
   if (target.rce) {
-    await rokuDeploy.createPackage(deployOptions);
+    await rokuDeploy.createPackage(deployOptions, options.profile ? profileManifest : undefined);
     const zipPath = rokuDeploy.getOutputZipFilePath(deployOptions);
     const result = await target.rce.instance.install(await fs.readFile(zipPath), path.basename(zipPath));
     return { rootDir: options.rootDir, label: target.label, identical: result.outcome === 'identical' };
   }
-  await rokuDeploy.deploy(deployOptions);
+  await rokuDeploy.deploy(deployOptions, options.profile ? profileManifest : undefined);
   return { rootDir: options.rootDir, label: target.label, identical: false };
 }
 

@@ -11,6 +11,11 @@ import {
   BsprofParser,
 } from 'bsprof-cli';
 import type { AnalysisOptions, FullReport, SummaryReport, ParsedProfile, HeaderInfo } from 'bsprof-cli';
+import os from 'os';
+import path from 'path';
+import { captureBsprof, PerfError, type BsprofCaptureResult, type LanTarget, type RokuTarget as PerfTarget } from 'roku-perf';
+import { resolveTarget, type RokuTarget, type TargetParams } from '../roku-config.js';
+import { RokuError } from './errors.js';
 
 /**
  * Parsing a .bsprof is O(entries): a 645 MB file (~73M entries) takes minutes and
@@ -163,4 +168,47 @@ export function compareProfiles(options: ProfileFilters & { beforePath: string; 
   const after = getProfile(options.afterPath);
   const diff = compareBsprof(before, after, options.beforePath, options.afterPath, buildOptions(options));
   return { diff, note };
+}
+
+/** The roku-perf target for a resolved device: the LAN host, or the Cloud Device Instance API and the RCE token. */
+export function perfTarget(target: RokuTarget): PerfTarget {
+  if (!target.rce) return { host: target.host! };
+  const instanceUrl = target.rce.device.running_device?.instance_api_url;
+  if (!instanceUrl) throw new RokuError('not_running', `${target.label} has no running Run. Start it with roku_rce_start first.`);
+  return { instanceUrl, token: process.env.ROKU_RCE_TOKEN ?? '' };
+}
+
+export interface CaptureProfileOptions extends TargetParams {
+  /** Where to write the .bsprof; defaults to a timestamped file in the OS temp folder. */
+  file?: string;
+  /** Capture length; without it the capture runs until the channel exits. */
+  seconds?: number;
+  /** After `seconds`, press Home so the device ends the stream (a cut stream has duration 0). Default true. */
+  exitChannel?: boolean;
+  /** SDK only (port-forwarded devices, tests): LAN profiler and ECP ports. */
+  ports?: Pick<LanTarget, 'profilerPort' | 'ecpPort'>;
+}
+
+/** Streams a .bsprof from the running dev channel, then summarizes it with analyzeProfile. */
+export async function captureProfile(options: CaptureProfileOptions): Promise<{ capture: BsprofCaptureResult; summary?: unknown; analysisError?: string }> {
+  const target = await resolveTarget(options);
+  const pt = perfTarget(target);
+  const out = options.file ?? path.join(os.tmpdir(), `roku-bsprof-${Date.now()}.bsprof`);
+  let capture: BsprofCaptureResult;
+  try {
+    capture = await captureBsprof({ target: 'host' in pt ? { ...pt, ...options.ports } : pt, out, seconds: options.seconds, exitChannel: options.exitChannel ?? true });
+  } catch (error) {
+    if (!(error instanceof PerfError)) throw error;
+    const hint =
+      error.code === 'stream_http'
+        ? ' Deploy the channel with roku_deploy with profile=true (code mode: app.deploy with profile: true) and keep it running, then capture again.'
+        : '';
+    throw new RokuError(error.code, `${error.message}${hint}`);
+  }
+  try {
+    return { capture, summary: analyzeProfile({ filePath: capture.path, mode: 'summary' }).report };
+  } catch (error) {
+    // The capture is kept even when it cannot be parsed (for example a stream cut mid-record).
+    return { capture, analysisError: error instanceof Error ? error.message : String(error) };
+  }
 }

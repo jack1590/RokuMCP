@@ -152,7 +152,7 @@ test('unsupported-on-RCE tools answer one clear error without touching RCE', asy
 test('every tool has a title and explicit read-only/destructive hints', async () => {
   const client = await connectAll();
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 46);
+  assert.equal(tools.length, 47);
   for (const t of tools) {
     assert.ok(t.title, `${t.name} has no title`);
     assert.equal(typeof t.annotations?.readOnlyHint, 'boolean', `${t.name} readOnlyHint`);

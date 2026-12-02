@@ -323,6 +323,7 @@ class Dispatcher {
     if ((command.name === 'console.capture-start' || command.name === 'console.capture') && input.file === undefined) {
       input.file = path.join(OUTPUT_DIR, 'logs', `capture-${Date.now()}.log`);
     }
+    if (command.name === 'profile.capture' && input.file === undefined) input.file = path.join(OUTPUT_DIR, `profile-${Date.now()}.bsprof`);
   }
 
   private fs(name: string, args: unknown[]): unknown {
