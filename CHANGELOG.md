@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.11.0] - 2026-12-02
 
 ### Added
 - `roku_bsprof_capture` (`profile.capture` in `rokuctl` and `roku_run`): streams a BrightScript Profiler capture from the running dev channel on port 8090 (`/bsprof/channel.bsprof-status`) through the [roku-perf](https://www.npmjs.com/package/roku-perf) library, on LAN devices and Cloud Devices. Inputs: `seconds`, `file` and `exitChannel`. With `exitChannel` (the default) it presses Home after `seconds`, so the device ends the stream and the profile keeps its duration. It returns the capture result (`path`, `bytes`, `endedBy`, `homeStatus`) and the `analyze_bsprof` summary of the file. roku-perf errors keep their code (`stream_http`, `connect`, `write`, ...); `stream_http` says to deploy with `profile=true`.
