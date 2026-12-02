@@ -4,7 +4,7 @@
 
 ### Added
 - `roku_bsprof_capture` (`profile.capture` in `rokuctl` and `roku_run`): streams a BrightScript Profiler capture from the running dev channel on port 8090 (`/bsprof/channel.bsprof-status`) through the [roku-perf](https://www.npmjs.com/package/roku-perf) library, on LAN devices and Cloud Devices. Inputs: `seconds`, `file` and `exitChannel`. With `exitChannel` (the default) it presses Home after `seconds`, so the device ends the stream and the profile keeps its duration. It returns the capture result (`path`, `bytes`, `endedBy`, `homeStatus`) and the `analyze_bsprof` summary of the file. roku-perf errors keep their code (`stream_http`, `connect`, `write`, ...); `stream_http` says to deploy with `profile=true`.
-- `roku_bsprof_capture` requires `seconds` (at most 600; in `roku_run`, capped one second below the run timeout). A client cancel, or the end of a `roku_run` run, stops the stream. The device buffers the profile from channel start. The capture presses Home, so relaunch with `roku_launch appId=dev` to keep testing.
+- `roku_bsprof_capture` requires `seconds` (at most 600; in `roku_run`, capped one second below the run timeout). A client cancel, or the end of a `roku_run` run, stops the stream. The device buffers the profile from channel start. The capture presses Home, so relaunch with `roku_launch appId=dev` to keep testing. In `roku_run` a capture stops at 256 MiB, and a file over 16 MiB is not summarized right away (parsing blocks the server).
 - `roku_deploy profile=true` (`app.deploy` with `profile: true`): adds `bsprof_enable=1`, `bsprof_data_dest=network`, `bsprof_enable_mem=1` and `bsprof_enable_lines=1` to the manifest in the zipped package. The manifest on disk is not changed.
 
 ### Changed

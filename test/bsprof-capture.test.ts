@@ -209,3 +209,27 @@ test('code mode: seconds is capped below the run timeout', { skip: noSandbox }, 
     await dev.close();
   }
 });
+
+test('bsprof capture with maxBytes stops an endless stream and skips the summary', async () => {
+  const chunk = Buffer.alloc(64 * 1024, 7);
+  const profiler = http.createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'application/octet-stream' });
+    const t = setInterval(() => res.write(chunk), 5);
+    res.on('close', () => clearInterval(t));
+  });
+  await new Promise<void>((r) => profiler.listen(0, '127.0.0.1', () => r()));
+  const ports = { profilerPort: (profiler.address() as AddressInfo).port, ecpPort: 9 };
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsprof-')), 'big.bsprof');
+  const started = Date.now();
+  try {
+    const r = await sdk.captureProfile({ host: '127.0.0.1', file, seconds: 20, exitChannel: false, ports, maxBytes: 1_000_000, analyzeMaxBytes: 500_000 });
+    assert.ok(Date.now() - started < 10_000, 'stopped long before seconds');
+    assert.equal(r.capture.endedBy, 'aborted');
+    assert.match(r.note ?? '', /passed 1000000 bytes/);
+    assert.equal(r.summary, undefined);
+    assert.ok(fs.statSync(file).size < 60_000_000);
+  } finally {
+    profiler.closeAllConnections();
+    profiler.close();
+  }
+});

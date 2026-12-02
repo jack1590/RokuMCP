@@ -8,6 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { setRceClientFactory } from '../src/rce.js';
 import { runCli, MAX_STDOUT_BYTES } from '../src/cli.js';
 import { FakeWorld, stubRce } from './helpers/fakes.js';
+import { isolateRokuEnv } from './helpers/env.js';
+
+isolateRokuEnv();
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const world = new FakeWorld();
@@ -197,7 +200,7 @@ test('review fixes: error codes and console.capture misses', async () => {
     assert.equal(describeError(new Error('pw: p@ss!_y')).message, 'pw: <redacted>_y', 'symbol edge glued to text: redacted');
     assert.equal(describeError(new Error('Timed out connecting to RTA on 1.2.3.4')).code, 'timeout');
   } finally {
-    delete process.env.ROKU_RCE_PASSWORD;
+    isolateRokuEnv();
   }
 });
 

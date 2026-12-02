@@ -188,16 +188,30 @@ export interface CaptureProfileOptions extends TargetParams {
   ports?: Pick<LanTarget, 'profilerPort' | 'ecpPort'>;
   /** Aborting it stops the stream and keeps what was received (endedBy "aborted"). */
   signal?: AbortSignal;
+  /** SDK only (roku_run sets them): stop the stream past this many bytes, and skip the summary of a larger file. */
+  maxBytes?: number;
+  analyzeMaxBytes?: number;
 }
 
 /** Streams a .bsprof from the running dev channel, then summarizes it with analyzeProfile. */
-export async function captureProfile(options: CaptureProfileOptions): Promise<{ capture: BsprofCaptureResult; summary?: unknown; analysisError?: string }> {
+export async function captureProfile(
+  options: CaptureProfileOptions
+): Promise<{ capture: BsprofCaptureResult; summary?: unknown; analysisError?: string; note?: string }> {
   const target = await resolveTarget(options);
   const pt = perfTarget(target);
   const out = options.file ?? path.join(os.tmpdir(), `roku-bsprof-${Date.now()}.bsprof`);
+  // roku-perf has no size limit: watch the file and stop the stream past maxBytes.
+  const tooBig = new AbortController();
+  const signal = options.signal ? AbortSignal.any([options.signal, tooBig.signal]) : tooBig.signal;
+  const watch =
+    options.maxBytes === undefined
+      ? undefined
+      : setInterval(() => {
+          if ((statSync(out, { throwIfNoEntry: false })?.size ?? 0) > options.maxBytes!) tooBig.abort();
+        }, 250);
   let capture: BsprofCaptureResult;
   try {
-    capture = await captureBsprof({ target: 'host' in pt ? { ...pt, ...options.ports } : pt, out, seconds: options.seconds, exitChannel: options.exitChannel ?? true, signal: options.signal });
+    capture = await captureBsprof({ target: 'host' in pt ? { ...pt, ...options.ports } : pt, out, seconds: options.seconds, exitChannel: options.exitChannel ?? true, signal });
   } catch (error) {
     if (!(error instanceof PerfError)) throw error;
     const hint =
@@ -205,6 +219,12 @@ export async function captureProfile(options: CaptureProfileOptions): Promise<{ 
         ? ' Deploy the channel with roku_deploy with profile=true (code mode: app.deploy with profile: true) and keep it running, then capture again.'
         : '';
     throw new RokuError(error.code, `${error.message}${hint}`);
+  } finally {
+    clearInterval(watch);
+  }
+  if (tooBig.signal.aborted) return { capture, note: `The stream passed ${options.maxBytes} bytes and was stopped; the file is partial, so no summary.` };
+  if (options.analyzeMaxBytes !== undefined && capture.bytes > options.analyzeMaxBytes) {
+    return { capture, note: `The file is ${capture.bytes} bytes; it was not summarized here (parsing it blocks the server). Run profile.analyze on it if needed.` };
   }
   try {
     return { capture, summary: analyzeProfile({ filePath: capture.path, mode: 'summary' }).report };

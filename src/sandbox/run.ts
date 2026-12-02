@@ -28,6 +28,9 @@ export const RUN_LIMITS = {
   maxResultChars: 100 * 1024,
   maxArgChars: 1024 * 1024,
   maxParseBytes: 5 * 1024 * 1024,
+  /** profile.capture: largest .bsprof written, and largest one summarized right after the capture. */
+  maxCaptureBytes: 256 * 1024 * 1024,
+  maxSummaryBytes: 16 * 1024 * 1024,
   /** Calls running at once across all runs; more wait in a queue (CPU-heavy parses cannot pile up). */
   maxInFlight: 2,
   /** Longest a call holds a work slot. */
@@ -282,6 +285,9 @@ class Dispatcher {
       // Home is pressed after seconds: leave a second of the run for the device to end the stream.
       input.seconds = Math.min(input.seconds as number, Math.max(this.timeoutMs - 1000, 500) / 1000);
       input.signal = this.ended.signal;
+      // A script picks the host: bound the file on disk and the synchronous parse of the summary.
+      input.maxBytes = RUN_LIMITS.maxCaptureBytes;
+      input.analyzeMaxBytes = RUN_LIMITS.maxSummaryBytes;
     }
     if (command.name === 'rce.start') return toPlain(await this.trackStart(command, input)).data;
     return toPlain(await command.run(input)).data;
