@@ -461,34 +461,117 @@ export interface FocusChainNode {
   ref: number;
 }
 
+/** One node of RTA's flat tree (storeNodeReferences). sceneRect only with boundingRects. */
+export interface TreeNode {
+  ref: number;
+  parentRef: number;
+  subtype: string;
+  id?: string;
+  position?: number;
+  visible?: boolean;
+  opacity?: number;
+  translation?: [number, number];
+  sceneRect?: { x: number; y: number; width: number; height: number };
+  /** A non-item child of an ArrayGrid: RTA's rect for it is often wrong. */
+  sequestered?: boolean;
+}
+
+interface StoredTree {
+  flatTree: TreeNode[];
+  currentDesignResolution?: { width: number; height: number; resolution?: string };
+}
 
 /**
- * The focused node and every ancestor from the scene down ("MainScene > ... > TargetGroup#list").
+ * Stores the scene's node references under a key unique to this call, runs fn, then frees them.
  * storeNodeReferences walks the whole tree on the render thread, so this is not free on big scenes.
  */
-export function focusChain(options: TargetParams = {}): Promise<{ focused: FocusChainNode | null; keyPath?: string; chain: FocusChainNode[]; text: string }> {
+async function withStoredTree<T>(client: RtaClient, args: Record<string, unknown>, fn: (tree: StoredTree, nodeRefKey: string) => Promise<T>): Promise<T> {
   // A key per call: parallel calls must not overwrite each other's stored references.
-  const NODE_REF_KEY = `rokumcp-${Math.random().toString(36).slice(2, 10)}`;
-  return rta(options, async (client) => {
-    const stored = await client.send('storeNodeReferences', { nodeRefKey: NODE_REF_KEY, includeNodeCountInfo: false, convertResponseToJsonCompatible: false }, 30_000);
-    if (isRtaError(stored)) throw new RokuError('rta_error', `RTA error: ${JSON.stringify(stored.error)}`);
-    try {
-      const focused = await client.send('getFocusedNode', { base: 'scene', nodeRefKey: NODE_REF_KEY, includeRef: true, responseMaxChildDepth: 0 });
+  const nodeRefKey = `rokumcp-${Math.random().toString(36).slice(2, 10)}`;
+  const stored = await client.send('storeNodeReferences', { nodeRefKey, includeNodeCountInfo: false, convertResponseToJsonCompatible: false, ...args }, 30_000);
+  if (isRtaError(stored)) throw new RokuError('rta_error', `RTA error: ${JSON.stringify(stored.error)}`);
+  try {
+    return await fn(stored as StoredTree, nodeRefKey);
+  } finally {
+    // Free the references on the device; a failure here does not change the answer.
+    await client.send('deleteNodeReferences', { nodeRefKey }).catch(() => undefined);
+  }
+}
+
+const label = (n: { subtype: string; id?: string }) => `${n.subtype}${n.id ? '#' + n.id : ''}`;
+
+/** The node and its ancestors, scene first. */
+function ancestry(byRef: Map<number, TreeNode>, ref: number): TreeNode[] {
+  const chain: TreeNode[] = [];
+  for (let n = byRef.get(ref); n; n = n.parentRef >= 0 ? byRef.get(n.parentRef) : undefined) {
+    chain.unshift(n);
+    if (chain.length > 500) break; // a malformed tree must not loop
+  }
+  return chain;
+}
+
+/** The focused node and every ancestor from the scene down ("MainScene > ... > TargetGroup#list"). */
+export function focusChain(options: TargetParams = {}): Promise<{ focused: FocusChainNode | null; keyPath?: string; chain: FocusChainNode[]; text: string }> {
+  return rta(options, (client) =>
+    withStoredTree(client, {}, async (tree, nodeRefKey) => {
+      const focused = await client.send('getFocusedNode', { base: 'scene', nodeRefKey, includeRef: true, responseMaxChildDepth: 0 });
       if (isRtaError(focused)) throw new RokuError('rta_error', `RTA error: ${JSON.stringify(focused.error)}`);
-      type Flat = { ref: number; parentRef: number; subtype: string; id?: string };
-      const byRef = new Map<number, Flat>((stored.flatTree as Flat[]).map((n) => [n.ref, n]));
-      const chain: FocusChainNode[] = [];
-      for (let n = byRef.get(focused.ref); n; n = n.parentRef >= 0 ? byRef.get(n.parentRef) : undefined) {
-        chain.unshift({ subtype: n.subtype, ...(n.id ? { id: n.id } : {}), ref: n.ref });
-        if (chain.length > 500) break; // a malformed tree must not loop
-      }
-      const label = (n: FocusChainNode) => `${n.subtype}${n.id ? '#' + n.id : ''}`;
+      const byRef = new Map(tree.flatTree.map((n) => [n.ref, n]));
+      const chain: FocusChainNode[] = ancestry(byRef, focused.ref).map((n) => ({ subtype: n.subtype, ...(n.id ? { id: n.id } : {}), ref: n.ref }));
       return { focused: chain.at(-1) ?? null, keyPath: focused.keyPath, chain, text: chain.map(label).join(' > ') };
-    } finally {
-      // Free the references on the device; a failure here does not change the answer.
-      await client.send('deleteNodeReferences', { nodeRefKey: NODE_REF_KEY }).catch(() => undefined);
-    }
-  });
+    })
+  );
+}
+
+export interface NodeTreeOptions extends TargetParams {
+  /** Add each rendered node's sceneRect (scene coordinates) and the design resolution. */
+  boundingRects?: boolean;
+  /** Include the item components inside RowList, MarkupGrid and other ArrayGrids. */
+  arrayGridChildren?: boolean;
+}
+
+/** The whole scene graph as RTA's flat tree: every node with its ref and its parent's ref (-1 for the scene). */
+export function nodeTree(options: NodeTreeOptions = {}): Promise<{ nodeCount: number; designResolution?: StoredTree['currentDesignResolution']; nodes: TreeNode[] }> {
+  return rta(options, (client) =>
+    withStoredTree(client, { includeBoundingRectInfo: !!options.boundingRects, includeArrayGridChildren: !!options.arrayGridChildren }, async (tree) => ({
+      nodeCount: tree.flatTree.length,
+      ...(tree.currentDesignResolution ? { designResolution: tree.currentDesignResolution } : {}),
+      nodes: tree.flatTree.map((n) => (n.id === '' ? (({ id: _id, ...rest }) => rest)(n) : n)),
+    }))
+  );
+}
+
+export interface NodeAtLocation {
+  ref: number;
+  subtype: string;
+  id?: string;
+  sceneRect: NonNullable<TreeNode['sceneRect']>;
+  /** "MainScene > Group#menu > Button#play" */
+  path: string;
+}
+
+/**
+ * The rendered nodes whose scene bounding rect contains (x, y), topmost first (SceneGraph draws in
+ * tree order, so a later node paints over an earlier one). Hidden or fully transparent nodes, and
+ * nodes under a hidden ancestor, are left out. Coordinates are in the scene's design resolution.
+ */
+export function nodesAt(options: TargetParams & { x: number; y: number }): Promise<{ x: number; y: number; designResolution?: StoredTree['currentDesignResolution']; nodes: NodeAtLocation[] }> {
+  return rta(options, (client) =>
+    withStoredTree(client, { includeBoundingRectInfo: true, includeArrayGridChildren: true }, async (tree) => {
+      const byRef = new Map(tree.flatTree.map((n) => [n.ref, n]));
+      const shown = (n: TreeNode) => n.visible !== false && n.opacity !== 0;
+      const hits: NodeAtLocation[] = [];
+      for (const n of tree.flatTree) {
+        const r = n.sceneRect;
+        if (!r || r.width <= 0 || r.height <= 0 || n.sequestered) continue;
+        if (options.x < r.x || options.x >= r.x + r.width || options.y < r.y || options.y >= r.y + r.height) continue;
+        const chain = ancestry(byRef, n.ref);
+        if (!chain.every(shown)) continue;
+        hits.push({ ref: n.ref, subtype: n.subtype, ...(n.id ? { id: n.id } : {}), sceneRect: r, path: chain.map(label).join(' > ') });
+      }
+      return { x: options.x, y: options.y, ...(tree.currentDesignResolution ? { designResolution: tree.currentDesignResolution } : {}), nodes: hits.reverse() };
+    })
+  );
 }
 
 export interface ComponentMOptions extends TargetParams {

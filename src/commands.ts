@@ -17,6 +17,8 @@ export interface Command {
   positional?: string[];
   /** Holds state in this process between calls (console session, capture, recording): code mode only. */
   session?: boolean;
+  /** Input schema of a command that mirrors no tool. */
+  shape?: ZodRawShape;
   run(options: any): unknown;
 }
 
@@ -83,6 +85,8 @@ export const COMMANDS: Command[] = [
   { name: 'rta.observe', tool: 'roku_observe_field', positional: ['nodeId', 'field'], run: sdk.observeField },
   { name: 'rta.counts', tool: 'roku_count_nodes', run: sdk.nodeCounts },
   { name: 'rta.focus-chain', tool: 'roku_get_focus_chain', run: sdk.focusChain },
+  { name: 'rta.tree', tool: 'roku_get_node_tree', run: sdk.nodeTree },
+  { name: 'rta.nodes-at', tool: 'roku_find_nodes_at_location', positional: ['x', 'y'], run: sdk.nodesAt },
   { name: 'rta.m', tool: 'roku_read_component_m', positional: ['path', 'nodeId'], run: sdk.componentM },
   { name: 'rta.responsiveness', tool: 'roku_responsiveness', positional: ['action'], run: sdk.responsiveness },
   { name: 'profile.analyze', tool: 'analyze_bsprof', positional: ['filePath', 'mode'], run: sdk.analyzeProfile },
@@ -109,6 +113,7 @@ export function findCommand(name: string): Command | undefined {
 /** The command's input shape: its tool's schema, or for composites the union of the tools it chains. */
 export function commandShape(command: Command): ZodRawShape {
   if (command.tool) return toolSpecs().get(command.tool)!.inputSchema;
+  if (command.shape) return command.shape;
   if (command === consoleCapture) {
     const specs = toolSpecs();
     return { ...specs.get('roku_console_capture_start')!.inputSchema, ...specs.get('roku_console_wait')!.inputSchema };

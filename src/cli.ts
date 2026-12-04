@@ -18,10 +18,50 @@ import { describeError } from './sdk/describe.js';
 import { jsonify, toPlain } from './sdk/json.js';
 import { stopStartedRuns } from './rce.js';
 import { drainRta } from './sdk/rta.js';
+import { RokuError } from './sdk/errors.js';
+import { targetParams } from './roku-config.js';
+import { RUN_LIMITS, runSnippet } from './sandbox/run.js';
 
 export const MAX_STDOUT_BYTES = 64 * 1024;
 
 export class UsageError extends Error {}
+
+/** --help: the command list, or one command's options. */
+class HelpRequest extends UsageError {
+  constructor(readonly command?: Command) {
+    super('help');
+  }
+}
+
+/** A roku_run script from a file: several calls in one process, so one start-up. CLI only (a script must not start scripts). */
+export const CODE_RUN: Command = {
+  name: 'code.run',
+  summary:
+    'Run a script file in one process: the body of an async function with `roku` and `console` in scope, as in roku_run (e.g. `return { focus: (await roku.rta.focusChain()).text, ready: (await roku.rta.m({ path: "readyForInteraction" })).value };`). ' +
+    'Several calls then cost one start-up instead of one each. Returns the script result, its console logs and the number of calls. See "rokuctl help" for the calls (roku.<group>.<command in camelCase>).',
+  positional: ['file'],
+  shape: {
+    file: z.string().describe('Path of the script file'),
+    timeoutMs: z.number().int().positive().max(RUN_LIMITS.maxTimeoutMs).optional().describe(`Stop the script after this many ms (default ${RUN_LIMITS.defaultTimeoutMs})`),
+    ...targetParams,
+  },
+  async run({ file, ...options }: { file: string; timeoutMs?: number; host?: string; rceDevice?: string }) {
+    let code: string;
+    try {
+      code = fs.readFileSync(file, 'utf8');
+    } catch (error) {
+      throw new RokuError('bad_args', `Could not read the script ${file}: ${describeError(error).message}`);
+    }
+    const run = await runSnippet({ code, ...options });
+    if (!run.ok) {
+      const logs = run.logs.length ? ` Last logs: ${run.logs.slice(-5).join(' | ')}` : '';
+      throw new RokuError(run.error?.code ?? 'script_failed', `${run.error?.message ?? 'The script failed.'}${logs}`);
+    }
+    return { result: run.result ?? null, logs: run.logs, calls: run.calls, ...(run.files.length ? { files: run.files } : {}) };
+  },
+};
+
+const lookup = (name: string) => (name === CODE_RUN.name ? CODE_RUN : findCommand(name));
 
 /** --timeout elapsed: reported as is, not as a device timeout. */
 class CliTimeout extends Error {}
@@ -64,8 +104,8 @@ export interface ParsedArgs {
 
 export function parseArgs(argv: string[]): ParsedArgs {
   const [name, ...rest] = argv;
-  if (!name || name === 'help' || name === '--help') throw new UsageError('help');
-  const command = findCommand(name);
+  if (!name || name === 'help' || name === '--help' || name === '-h') throw new HelpRequest();
+  const command = lookup(name);
   if (!command || command.session) {
     throw new UsageError(
       command
@@ -73,6 +113,8 @@ export function parseArgs(argv: string[]): ParsedArgs {
         : `Unknown command "${name}". Run "rokuctl help" for the list.`
     );
   }
+  const end = rest.indexOf('--');
+  if ((end < 0 ? rest : rest.slice(0, end)).some((a) => a === '--help' || a === '-h')) throw new HelpRequest(command);
   const shape: Record<string, Field> = commandShape(command);
   const input: Record<string, unknown> = {};
   const positionals: string[] = [];
@@ -152,19 +194,45 @@ export function parseArgs(argv: string[]): ParsedArgs {
 const success = (data: unknown): Output => ({ exitCode: 0, stdout: jsonify({ ok: true, data: data ?? null }, 0) });
 const failure = (exitCode: number, code: string, message: string): Output => ({ exitCode, stdout: jsonify({ ok: false, error: { code, message } }, 0) });
 
-function help(): Output {
-  const commands = COMMANDS.filter((c) => !c.session).map((c) => ({
-    name: c.name,
-    args: [
-      ...(c.positional ?? []).map((p) => `<${p}>`),
-      ...Object.keys(commandShape(c))
-        .filter((k) => k !== 'password' && !(c.positional ?? []).some((p) => p.replace('...', '') === k))
-        .map((k) => `--${kebab(k)}`),
-    ].join(' '),
-    summary: commandSummary(c),
+const argsLine = (c: Command) =>
+  [
+    ...(c.positional ?? []).map((p) => `<${p}>`),
+    ...Object.keys(commandShape(c))
+      .filter((k) => k !== 'password' && !(c.positional ?? []).some((p) => p.replace('...', '') === k))
+      .map((k) => `--${kebab(k)}`),
+  ].join(' ');
+
+/** One command: its usage line and each option's type and description, from the same schema that validates it. */
+function commandHelp(c: Command): Output {
+  const shape = { ...commandShape(c) };
+  delete shape.password;
+  const schema = z.toJSONSchema(z.object(shape), { io: 'input', unrepresentable: 'any' }) as { properties?: Record<string, any>; required?: string[] };
+  const options = Object.entries(schema.properties ?? {}).map(([key, p]) => ({
+    option: (c.positional ?? []).some((s) => s.replace('...', '') === key) ? `<${key}>` : `--${kebab(key)}`,
+    type: p.type ?? (p.anyOf ?? p.oneOf)?.map((x: { type?: string }) => x.type).filter(Boolean).join(' | ') ?? 'any',
+    ...(p.items?.type ? { items: p.items.type } : {}),
+    ...(p.enum ? { values: p.enum } : {}),
+    required: !!schema.required?.includes(key),
+    ...(p.description ? { description: p.description } : {}),
   }));
   return success({
-    usage: 'rokuctl <command> [positional...] [--option value] [--json \'{...}\'] [--out file] [--timeout ms]',
+    name: c.name,
+    usage: `rokuctl ${c.name} ${argsLine(c)}`.trim(),
+    summary: commandSummary(c),
+    options,
+    notes: [
+      'Array and object options take JSON: --rta-components \'["components/DetailsScreen.xml"]\', or pass everything at once with --json \'{...}\'.',
+      'A bare boolean flag means true: --rta.',
+      'The password comes from ROKU_DEVICE_PASSWORD (or .env), never a flag.',
+    ],
+  });
+}
+
+function help(command?: Command): Output {
+  if (command) return commandHelp(command);
+  const commands = [...COMMANDS.filter((c) => !c.session), CODE_RUN].map((c) => ({ name: c.name, args: argsLine(c), summary: commandSummary(c) }));
+  return success({
+    usage: 'rokuctl <command> [positional...] [--option value] [--json \'{...}\'] [--out file] [--timeout ms]; rokuctl <command> --help for its options',
     exitCodes: { 0: 'ok', 1: 'device or tool error', 2: 'usage error', 3: 'timeout' },
     commands,
   });
@@ -176,7 +244,8 @@ export async function runCli(argv: string[]): Promise<Output> {
   try {
     parsed = parseArgs(argv);
   } catch (error) {
-    if (error instanceof UsageError) return error.message === 'help' ? help() : failure(2, 'usage', error.message);
+    if (error instanceof HelpRequest) return help(error.command);
+    if (error instanceof UsageError) return failure(2, 'usage', error.message);
     throw error;
   }
   const valid = parseCommandInput(parsed.command, parsed.input);

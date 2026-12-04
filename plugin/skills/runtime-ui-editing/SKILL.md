@@ -18,6 +18,8 @@ RTA is an On-Device Component the channel must include. It listens on TCP 9000 a
 7. To wait for a change (e.g. video starts): `roku_observe_field nodeId=<id> field=<field> match=<value> timeoutMs=<n>`. No change in time is a `timeout` error.
 8. To diagnose a freeze or a focus problem:
    - `roku_get_focus_chain`: where focus really is, e.g. `MainScene > DetailsScreen#details > Group#list > Button#playButton`.
+   - `roku_find_nodes_at_location x=<x> y=<y>`: what is drawn at a point, topmost first, for overlaps. Coordinates are in the scene's design resolution.
+   - `roku_get_node_tree` (with `boundingRects=true` for rects): the whole tree with refs, when one question is not enough.
    - `roku_read_component_m path=readyForInteraction` (the scene), or with `nodeId=<id>` for a listed component.
    - `roku_count_nodes` before and after a flow, to spot leaked nodes.
    - `roku_responsiveness action=start`, interact, then `action=read` and `action=stop`, for render-thread jank.
@@ -44,6 +46,9 @@ rokuctl rta.focus-chain
 rokuctl rta.m readyForInteraction
 rokuctl rta.counts --top 10
 rokuctl rta.responsiveness start
+rokuctl rta.nodes-at 960 540
+rokuctl rta.tree --bounding-rects --out tree.json
+rokuctl code.run watch.js   # several calls, one start-up
 ```
 
 ## When it goes wrong
@@ -57,4 +62,5 @@ rokuctl rta.responsiveness start
 | Every RTA call times out after another tool or script was killed | A client closed its socket mid-request and the device's RTA task hung | Redeploy the channel (cold). roku-mcp itself never closes mid-request |
 | "does not answer RTA_componentOperation" | The component was not listed | Redeploy with `rta=true` and that XML in `rtaComponents` |
 | "Port 9000 did not answer through the Roku Cloud Emulator bridge" | Cloud Device: no RTA, or RCE does not bridge 9000 (unverified) | Use a LAN device for live editing |
-| `roku_get_focus_chain` is slow | It walks the whole tree on the render thread | Call it between steps, not in a loop |
+| `roku_get_focus_chain`, `roku_get_node_tree` or `roku_find_nodes_at_location` is slow | They walk the whole tree on the render thread | Call them between steps, not in a tight loop |
+| A `rokuctl` poll is slow | One process start per call, and `npx` resolves the package each time | Install roku-mcp and call `rokuctl` directly; put the calls of one poll in one `rokuctl code.run` script |

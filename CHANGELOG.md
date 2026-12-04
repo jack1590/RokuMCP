@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.13.0] - 2026-12-07
+
+### Added
+- `roku_get_node_tree` (`rta.tree`): the whole scene graph as RTA's flat tree, each node with its ref and parent ref. `boundingRects` adds scene rects and the design resolution; `arrayGridChildren` adds the item components inside RowList and MarkupGrid.
+- `roku_find_nodes_at_location` (`rta.nodes-at <x> <y>`): the rendered nodes under a point, topmost first, each with its path from the scene. Hidden and fully transparent branches are left out. RTA 2.x has no device-side `findNodesAtLocation`, so this follows RTA's client: `storeNodeReferences` with bounding rects, filtered here.
+- `rokuctl code.run <file.js>`: runs a script with the code mode API in one process and returns its result, logs and call count, so a poll with several calls pays one start-up.
+- `rokuctl <command> --help`: the command's usage line and each option's type, item type, allowed values and description, plus how to pass arrays (`--rta-components '["components/X.xml"]'`).
+
+### Changed
+- `roku_get_focus_chain` shares the store-and-free code of the two new tools; its answer is unchanged.
+
 ## [1.12.0] - 2026-12-04
 
 ### Added

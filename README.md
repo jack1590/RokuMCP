@@ -266,12 +266,25 @@ rokuctl app.deploy ./dist --rce-device 400
 rokuctl console.capture "HomeScreen ready" --timeout-ms 60000 --settle-ms 0
 rokuctl input.keys Down Select --delay-ms 400
 rokuctl ui.app-ui --out ui.xml
+rokuctl app.deploy --help
+rokuctl code.run ./watch.js
 ```
 
 - **Output:** exactly one JSON object on stdout, `{"ok":true,"data":...}` or `{"ok":false,"error":{"code":"...","message":"..."}}`.
 - **Exit codes:** 0 ok, 1 device or tool error, 2 usage error, 3 timeout.
 - **Large output:** a result over 64 KiB fails with `output_too_large` (exit 2); run it again with `--out <file>`. Screenshot bytes never go to stdout (stdout shows their size); `--out` saves them.
-- **Options:** kebab-case (`--rce-device`, `--delay-ms`), or one `--json '{...}'` object. `--timeout <ms>` bounds the whole command.
+- **Options:** kebab-case (`--rce-device`, `--delay-ms`), or one `--json '{...}'` object. Arrays and objects take JSON (`--rta-components '["components/DetailsScreen.xml"]'`). `--timeout <ms>` bounds the whole command. `rokuctl <command> --help` lists one command's options with their types.
+- **Start-up:** each call starts Node (about 0.3 s). Through `npx` it is several times slower, as npx resolves the package on each call; install it (`npm i -g roku-mcp`, or in the project) and call `rokuctl` directly.
+- **Scripts:** `rokuctl code.run <file.js>` runs a script with the [code mode](#code-mode) API (`roku.<group>.<call>`) in one process and returns `{result, logs, calls}`. Use it when a loop or a poll makes several calls:
+
+  ```js
+  // watch.js
+  return {
+    focus: (await roku.rta.focusChain()).text,
+    ready: (await roku.rta.m({ path: 'readyForInteraction' })).value,
+    nodes: (await roku.rta.counts({ top: 1 })).totalNodes,
+  };
+  ```
 - **Passwords:** come from the environment or `.env`; a password flag is refused.
 - **Session commands:** the single-shot console, step-by-step capture and Perfetto recording keep state between calls, so they exist only in code mode. `console.capture` covers capture, wait and stop in one command.
 - **Cloud Device Runs:** an interrupted `rokuctl rce.start` (Ctrl-C or `--timeout`) stops the Run it started. A finished `rce.start` leaves the Run up on purpose: stop it with `rokuctl rce.stop <device>`.
@@ -434,6 +447,8 @@ Edit the SceneGraph UI of a running sideloaded dev channel without redeploying â
 | `roku_observe_field` | Wait for a field to change or match a value (RTA `onFieldChange`, cancelled once it fires; `onFieldChangeOnce` on an older ODC). If it does not fire within `timeoutMs`, it returns a `timeout` error |
 | `roku_count_nodes` | Count the nodes in the scene graph, total and per subtype (RTA `getAllCount`): compare before and after a flow to spot leaks |
 | `roku_get_focus_chain` | The focused node and its ancestors, e.g. `MainScene > DetailsScreen#details > Group#list > Button#playButton` (RTA `storeNodeReferences` + `getFocusedNode`) |
+| `roku_get_node_tree` | The whole scene graph as a flat list with refs and parent refs; `boundingRects` adds each node's scene rect, `arrayGridChildren` the RowList and MarkupGrid items (RTA `storeNodeReferences`) |
+| `roku_find_nodes_at_location` | The rendered nodes under a point `x`, `y` (scene coordinates), topmost first, with their path from the scene: what covers what (built like RTA's `findNodesAtLocation`) |
 | `roku_read_component_m` | Read a value from a component's private `m`, e.g. `readyForInteraction` or `videoPlayer.state` (RTA `getComponentGlobalAAKeyPath`; the component must include `RTA_componentOperation`) |
 | `roku_responsiveness` | Render-thread responsiveness: `start`, `read`, `stop` (RTA's responsiveness testing, which it marks deprecated for its 3.0) |
 

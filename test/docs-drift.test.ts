@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COMMANDS } from '../src/commands.js';
+import { CODE_RUN } from '../src/cli.js';
 import { CALL_NAMES } from '../src/sandbox/run.js';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -17,7 +18,7 @@ test('skills, AGENTS.md, README and rules name only real tools, calls and comman
   tools.add('roku_run');
   tools.add('roku_sdk_docs');
   const calls = new Set(CALL_NAMES);
-  const commands = new Set(['help', ...COMMANDS.filter((c) => !c.session).map((c) => c.name)]);
+  const commands = new Set(['help', CODE_RUN.name, ...COMMANDS.filter((c) => !c.session).map((c) => c.name)]);
   const files = [
     ...fs.readdirSync(path.join(repo, 'plugin', 'skills')).map((d) => path.join('plugin', 'skills', d, 'SKILL.md')),
     'AGENTS.md',

@@ -288,6 +288,58 @@ export function registerEditUiTools(server: McpServer): void {
   );
 
   server.registerTool(
+    'roku_get_node_tree',
+    {
+      title: 'Get node tree',
+      annotations: READ_ONLY,
+      description:
+        'The whole running scene graph through RTA storeNodeReferences, as a flat list: each node has its ref, its parentRef (-1 for the scene), subtype, id, and for renderable nodes visible, opacity and translation. ' +
+        'boundingRects=true adds each node\'s sceneRect in scene coordinates; arrayGridChildren=true adds the item components inside RowList and MarkupGrid. ' +
+        'Refs are valid for this answer only. It walks the whole tree on the render thread, and a big scene gives a big answer: prefer roku_get_focus_chain or roku_find_nodes_at_location for one question.' +
+        EDIT_UI_RULE,
+      inputSchema: {
+        ...targetParams,
+        boundingRects: z.boolean().optional().describe("Add each rendered node's sceneRect {x, y, width, height} and the design resolution"),
+        arrayGridChildren: z.boolean().optional().describe('Include the item components inside RowList, MarkupGrid and other ArrayGrids'),
+      },
+    },
+    async (params) => {
+      try {
+        // Compact: a scene has thousands of nodes.
+        return { content: [{ type: 'text', text: JSON.stringify(await sdk.nodeTree(params)) }] };
+      } catch (error) {
+        return rtaFailure('Get node tree failed', error);
+      }
+    }
+  );
+
+  server.registerTool(
+    'roku_find_nodes_at_location',
+    {
+      title: 'Find nodes at a location',
+      annotations: READ_ONLY,
+      description:
+        'The rendered nodes whose bounding rect contains the point (x, y), topmost first, each with its path from the scene, e.g. "MainScene > HomeScreen#home > Poster#hero". ' +
+        'Use it for overlaps: what covers a button, or what is under a point on a screenshot. Hidden or fully transparent nodes, and nodes under a hidden ancestor, are left out. ' +
+        'Coordinates are in the scene\'s design resolution (the answer gives it), the same space as translation; scale screenshot pixels to it first. ' +
+        'Built on RTA storeNodeReferences with bounding rects, like RTA\'s own findNodesAtLocation. Topmost order follows tree order, so it is approximate for items inside a RowList or MarkupGrid.' +
+        EDIT_UI_RULE,
+      inputSchema: {
+        ...targetParams,
+        x: z.number().describe('X in scene coordinates'),
+        y: z.number().describe('Y in scene coordinates'),
+      },
+    },
+    async (params) => {
+      try {
+        return { content: [{ type: 'text', text: JSON.stringify(await sdk.nodesAt(params), null, 2) }] };
+      } catch (error) {
+        return rtaFailure('Find nodes at location failed', error);
+      }
+    }
+  );
+
+  server.registerTool(
     'roku_read_component_m',
     {
       title: "Read a component's m",

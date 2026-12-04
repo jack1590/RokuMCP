@@ -21,7 +21,7 @@ Whatever name the user gave this MCP server in their client config (typically `r
 | Remote control (ECP) | `roku_keypress`, `roku_keypress_sequence`, `roku_type_text` |
 | Inspection | `roku_screenshot`, `roku_query_app_ui`, `roku_query_sg_nodes`, `roku_find_node`, `roku_get_focused_node`, `roku_query_media_player` |
 | Debug console (port 8085) | `roku_console_connect`, `roku_console_send`, `roku_console_read`, `roku_console_disconnect`, `roku_console_capture_start`, `roku_console_wait`, `roku_console_capture_stop`, `roku_console_capture_status` |
-| Runtime UI editing (RTA, port 9000) | `roku_edit_node`, `roku_set_node_visible`, `roku_move_node`, `roku_focus_node`, `roku_remove_node`, `roku_create_node`, `roku_get_value`, `roku_observe_field`, `roku_count_nodes`, `roku_get_focus_chain`, `roku_read_component_m`, `roku_responsiveness` |
+| Runtime UI editing (RTA, port 9000) | `roku_edit_node`, `roku_set_node_visible`, `roku_move_node`, `roku_focus_node`, `roku_remove_node`, `roku_create_node`, `roku_get_value`, `roku_observe_field`, `roku_count_nodes`, `roku_get_focus_chain`, `roku_get_node_tree`, `roku_find_nodes_at_location`, `roku_read_component_m`, `roku_responsiveness` |
 | BrightScript profiler | `roku_bsprof_capture`, `analyze_bsprof`, `compare_bsprof`, `bsprof_info` |
 | Perfetto tracing (Roku OS 15.1+) | `roku_perfetto_enable`, `roku_perfetto_start`, `roku_perfetto_stop`, `analyze_perfetto`, `compare_perfetto`, `query_perfetto` |
 | Stream diagnosis | `roku_diagnose_stream` |
@@ -95,7 +95,7 @@ return { focused: await roku.ui.focused(), found: (await roku.ui.find({ attr: 't
 - Console patterns in a script: no backreferences or lookarounds (they run in linear time).
 - Limits: 30 s by default (`timeoutMs` up to 300000), 100 KiB return value, 64 KiB logs. Return a summary, or write big results with `roku.fs.write` and return the path.
 - Take images with `roku_screenshot`; a script cannot return an image.
-- Without MCP, `rokuctl <group>.<command>` runs one call from a shell (one JSON object on stdout; exit 0/1/2/3). See `rokuctl help`.
+- Without MCP, `rokuctl <group>.<command>` runs one call from a shell (one JSON object on stdout; exit 0/1/2/3). See `rokuctl help`, and `rokuctl <command> --help` for one command's options. `rokuctl code.run <file.js>` runs a whole script (same API as `roku_run`) in one process: use it for loops and polls instead of one `rokuctl` per call.
 
 ## The canonical loop
 

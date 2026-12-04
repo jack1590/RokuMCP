@@ -9,6 +9,7 @@ import { setRceClientFactory } from '../src/rce.js';
 import { runCli, MAX_STDOUT_BYTES } from '../src/cli.js';
 import { FakeWorld, stubRce } from './helpers/fakes.js';
 import { isolateRokuEnv } from './helpers/env.js';
+import { sandboxSupported } from '../src/sandbox/run.js';
 
 isolateRokuEnv();
 
@@ -225,3 +226,35 @@ function spawnCli(bin: string, args: string[]) {
   const done = new Promise<{ exitCode: number | null; stdout: string }>((resolve) => proc.on('close', (exitCode) => resolve({ exitCode, stdout })));
   return { proc, done };
 }
+
+test('<command> --help gives that command\'s options, types and the JSON form for arrays', async () => {
+  const { code, json } = await cli('app.deploy', '--help');
+  assert.equal(code, 0);
+  assert.equal(json.data.name, 'app.deploy');
+  const rta = json.data.options.find((o: { option: string }) => o.option === '--rta-components');
+  assert.deepEqual([rta.type, rta.items], ['array', 'string']);
+  assert.ok(json.data.options.some((o: { option: string; required: boolean }) => o.option === '<rootDir>' && o.required));
+  assert.ok(!json.data.options.some((o: { option: string }) => o.option === '--password'));
+  assert.ok(json.data.notes.some((n: string) => n.includes('--rta-components \'["')));
+  assert.equal((await cli('rta.nodes-at', '-h')).json.data.usage, 'rokuctl rta.nodes-at <x> <y> --host --rce-device');
+  assert.ok((await cli('help')).json.data.commands.some((c: { name: string }) => c.name === 'code.run'));
+});
+
+test('code.run runs a script file with several calls in one process', { skip: !sandboxSupported() && 'needs Node 22.13+' }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'code-run-'));
+  try {
+    const file = path.join(dir, 'watch.js');
+    fs.writeFileSync(file, "console.log('poll'); return { focus: (await roku.rta.focusChain()).text, top: (await roku.rta.nodesAt({ x: 160, y: 130 })).nodes[0].path };");
+    const ok = await cli('code.run', file, ...RCE);
+    assert.equal(ok.code, 0, ok.stdout);
+    assert.deepEqual(ok.json.data, { result: { focus: 'MainScene > Group#menu > Button#play', top: 'MainScene > Label#title' }, logs: ['poll'], calls: 2 });
+    fs.writeFileSync(file, "throw Object.assign(new Error('nope'), { code: 'my_code' });");
+    const bad = await cli('code.run', file, ...RCE);
+    assert.equal(bad.code, 1);
+    assert.match(bad.json.error.message, /nope/);
+    const missing = await cli('code.run', path.join(dir, 'missing.js'));
+    assert.equal(missing.json.error.code, 'bad_args');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -82,6 +82,22 @@ test('observe uses onFieldChange, cancels it, and reports a timeout as an error'
   }
 });
 
+test('node tree and nodes at a location: topmost first, hidden branches left out, references freed', async () => {
+  world.calls = [];
+  const tree = await sdk.nodeTree(RCE);
+  assert.equal(tree.nodeCount, 6);
+  assert.equal(tree.nodes[0].id, undefined, 'an empty id is dropped');
+  assert.equal(tree.nodes[0].sceneRect, undefined, 'no rects unless asked');
+  assert.ok(world.calls.some((c) => c.includes('deleteNodeReferences')));
+
+  const at = await sdk.nodesAt({ ...RCE, x: 160, y: 130 });
+  assert.deepEqual(at.nodes.map((n) => n.path), ['MainScene > Label#title', 'MainScene > Group#menu > Button#play', 'MainScene > Group#menu', 'MainScene']);
+  assert.deepEqual(at.designResolution, { width: 1920, height: 1080, resolution: 'FHD' });
+  assert.ok(world.calls.some((c) => c.includes('"includeBoundingRectInfo":true')));
+  // The right and bottom edges are outside the rect.
+  assert.deepEqual((await sdk.nodesAt({ ...RCE, x: 500, y: 300 })).nodes.map((n) => n.path), ['MainScene']);
+});
+
 function copyFixture(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rta-inject-'));
   fs.cpSync(fixture, dir, { recursive: true });

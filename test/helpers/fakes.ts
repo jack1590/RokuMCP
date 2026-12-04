@@ -143,16 +143,22 @@ function rtaResponse(type: string, args: Record<string, unknown>): Record<string
       return { observerFired: true, value: args.match ?? 'changed', timeTaken: 5 };
     case 'getAllCount':
       return { totalNodes: 8, nodeCountByType: { Group: 3, Label: 2, Button: 1, MainScene: 1, Node: 1 }, timeTaken: 2 };
-    case 'storeNodeReferences':
+    case 'storeNodeReferences': {
+      const rects = args.includeBoundingRectInfo === true;
+      const r = (x: number, y: number, width: number, height: number) => (rects ? { sceneRect: { x, y, width, height } } : {});
       return {
         flatTree: [
-          { ref: 0, parentRef: -1, subtype: 'MainScene' },
-          { ref: 1, parentRef: 0, subtype: 'Group', id: 'menu' },
-          { ref: 2, parentRef: 1, subtype: 'Button', id: 'play' },
-          { ref: 3, parentRef: 0, subtype: 'Label', id: 'title' },
+          { ref: 0, parentRef: -1, subtype: 'MainScene', id: '', ...r(0, 0, 1920, 1080) },
+          { ref: 1, parentRef: 0, subtype: 'Group', id: 'menu', visible: true, opacity: 1, translation: [100, 100], ...r(100, 100, 400, 200) },
+          { ref: 2, parentRef: 1, subtype: 'Button', id: 'play', visible: true, opacity: 1, translation: [0, 0], ...r(100, 100, 200, 80) },
+          { ref: 3, parentRef: 0, subtype: 'Label', id: 'title', visible: true, opacity: 1, translation: [150, 120], ...r(150, 120, 300, 40) },
+          { ref: 4, parentRef: 0, subtype: 'Group', id: 'hidden', visible: false, opacity: 1, ...r(0, 0, 1920, 1080) },
+          { ref: 5, parentRef: 4, subtype: 'Poster', id: 'ghost', visible: true, opacity: 1, ...r(0, 0, 1920, 1080) },
         ],
+        ...(rects ? { currentDesignResolution: { width: 1920, height: 1080, resolution: 'FHD' } } : {}),
         timeTaken: 4,
       };
+    }
     case 'getFocusedNode':
       return { ref: 2, keyPath: '#menu.#play', node: { subtype: 'Button', id: 'play' }, timeTaken: 1 };
     case 'callFunc': {

@@ -1566,6 +1566,78 @@
     }
   },
   {
+    "name": "roku_get_node_tree",
+    "title": "Get node tree",
+    "description": "The whole running scene graph through RTA storeNodeReferences, as a flat list: each node has its ref, its parentRef (-1 for the scene), subtype, id, and for renderable nodes visible, opacity and translation. boundingRects=true adds each node's sceneRect in scene coordinates; arrayGridChildren=true adds the item components inside RowList and MarkupGrid. Refs are valid for this answer only. It walks the whole tree on the render thread, and a big scene gives a big answer: prefer roku_get_focus_chain or roku_find_nodes_at_location for one question. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "IP address or hostname of a Roku device on the LAN. Takes precedence over rceDevice and ROKU_RCE_DEVICE.",
+          "type": "string"
+        },
+        "rceDevice": {
+          "description": "Roku Cloud Emulator Cloud Device id or exact name (defaults to ROKU_RCE_DEVICE). The device must have a running Run (see roku_rce_start).",
+          "type": "string"
+        },
+        "boundingRects": {
+          "description": "Add each rendered node's sceneRect {x, y, width, height} and the design resolution",
+          "type": "boolean"
+        },
+        "arrayGridChildren": {
+          "description": "Include the item components inside RowList, MarkupGrid and other ArrayGrids",
+          "type": "boolean"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "roku_find_nodes_at_location",
+    "title": "Find nodes at a location",
+    "description": "The rendered nodes whose bounding rect contains the point (x, y), topmost first, each with its path from the scene, e.g. \"MainScene > HomeScreen#home > Poster#hero\". Use it for overlaps: what covers a button, or what is under a point on a screenshot. Hidden or fully transparent nodes, and nodes under a hidden ancestor, are left out. Coordinates are in the scene's design resolution (the answer gives it), the same space as translation; scale screenshot pixels to it first. Built on RTA storeNodeReferences with bounding rects, like RTA's own findNodesAtLocation. Topmost order follows tree order, so it is approximate for items inside a RowList or MarkupGrid. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "IP address or hostname of a Roku device on the LAN. Takes precedence over rceDevice and ROKU_RCE_DEVICE.",
+          "type": "string"
+        },
+        "rceDevice": {
+          "description": "Roku Cloud Emulator Cloud Device id or exact name (defaults to ROKU_RCE_DEVICE). The device must have a running Run (see roku_rce_start).",
+          "type": "string"
+        },
+        "x": {
+          "type": "number",
+          "description": "X in scene coordinates"
+        },
+        "y": {
+          "type": "number",
+          "description": "Y in scene coordinates"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
     "name": "roku_read_component_m",
     "title": "Read a component's m",
     "description": "Read a value from a component's `m` (its private state, e.g. m.readyForInteraction or m.videoPlayer.state) through RTA getComponentGlobalAAKeyPath. The component must include RTA_componentOperation: deploy with roku_deploy rta=true and list its XML in rtaComponents (the scene always gets it). Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
