@@ -1124,7 +1124,7 @@
   {
     "name": "roku_edit_node",
     "title": "Edit node fields",
-    "description": "Edit a SceneGraph node on the running dev channel at runtime by setting one or more fields. Uses the roku-test-automation (RTA) On-Device Component on TCP port 9000 — the same backend the SceneGraph Inspector in the vscode-brightscript-language extension uses. Requires RTA to be present in the running channel (see README \"Runtime UI Editing\"). nodeId can be either a `uiElementId` like \"RTA_1773\" (as shown by roku_query_sg_nodes) or a BrightScript scene-level `id`. Common fields: visible (boolean), translation ([x,y]), text (string), color (hex like \"0xRRGGBBAA\"), opacity (number 0..1). Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Edit a SceneGraph node on the running dev channel at runtime by setting one or more fields. Uses the roku-test-automation (RTA) On-Device Component on TCP port 9000 — the same backend the SceneGraph Inspector in the vscode-brightscript-language extension uses. Requires RTA to be present in the running channel (see README \"Runtime UI Editing\"). nodeId can be either a `uiElementId` like \"RTA_1773\" (as shown by roku_query_sg_nodes) or a BrightScript scene-level `id`. Common fields: visible (boolean), translation ([x,y]), text (string), color (hex like \"0xRRGGBBAA\"), opacity (number 0..1). Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1184,7 +1184,7 @@
   {
     "name": "roku_set_node_visible",
     "title": "Set node visibility",
-    "description": "Show or hide a SceneGraph node by id via RTA setValue on the `visible` field. Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Show or hide a SceneGraph node by id via RTA setValue on the `visible` field. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1222,7 +1222,7 @@
   {
     "name": "roku_move_node",
     "title": "Move node",
-    "description": "Move a SceneGraph node to a new position by setting its `translation` field to [x, y]. Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Move a SceneGraph node to a new position by setting its `translation` field to [x, y]. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1265,7 +1265,7 @@
   {
     "name": "roku_focus_node",
     "title": "Focus node",
-    "description": "Set focus on a SceneGraph node by id via RTA focusNode. Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Set focus on a SceneGraph node by id via RTA focusNode. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1302,7 +1302,7 @@
   {
     "name": "roku_remove_node",
     "title": "Remove node",
-    "description": "Remove a SceneGraph node from its parent at runtime via RTA removeNode. Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Remove a SceneGraph node from its parent at runtime via RTA removeNode. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1335,7 +1335,7 @@
   {
     "name": "roku_create_node",
     "title": "Create node",
-    "description": "Create a new SceneGraph node at runtime and append it as a child of an existing node via RTA createChild. Subtype must be a SceneGraph node type registered for the running scene (e.g. Label, Rectangle, Poster, Group). Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Create a new SceneGraph node at runtime and append it as a child of an existing node via RTA createChild. Subtype must be a SceneGraph node type registered for the running scene (e.g. Label, Rectangle, Poster, Group). Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1403,7 +1403,7 @@
   {
     "name": "roku_get_value",
     "title": "Get node field value",
-    "description": "Read a field value from a SceneGraph node at runtime via RTA getValue. Returns the value as JSON. Pass either nodeId+field, or a full keyPath like \"MainScene.rowList.0.title\". Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Read a field value from a SceneGraph node at runtime via RTA getValue. Returns the value as JSON. Pass either nodeId+field, or a full keyPath like \"MainScene.rowList.0.title\". Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1453,7 +1453,7 @@
   {
     "name": "roku_observe_field",
     "title": "Observe node field",
-    "description": "Wait for a SceneGraph field to change (or match a specific value) via RTA onFieldChangeOnce. Returns when the observer fires or the timeout elapses. Great for \"wait until video starts playing\" style assertions. Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Wait for a SceneGraph field to change (or match a specific value) via RTA onFieldChange (onFieldChangeOnce on an older On-Device Component). Returns when the observer fires; no change within timeoutMs is an error. Great for \"wait until video starts playing\" style assertions. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1510,7 +1510,7 @@
   {
     "name": "roku_count_nodes",
     "title": "Count SceneGraph nodes",
-    "description": "Count the nodes in the running scene graph through RTA getAllCount: the total and the count per subtype, largest first. Compare a count before and after a flow to spot leaked nodes. Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Count the nodes in the running scene graph through RTA getAllCount: the total and the count per subtype, largest first. Compare a count before and after a flow to spot leaked nodes. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1542,7 +1542,7 @@
   {
     "name": "roku_get_focus_chain",
     "title": "Get focus chain",
-    "description": "The focused node and all its ancestors from the scene down, e.g. \"MainScene > HomeScreen#home > RowList#rows\", through RTA storeNodeReferences and getFocusedNode. It walks the whole tree on the render thread, so call it between steps, not in a tight loop. Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "The focused node and all its ancestors from the scene down, e.g. \"MainScene > HomeScreen#home > RowList#rows\", through RTA storeNodeReferences and getFocusedNode. It walks the whole tree on the render thread, so call it between steps, not in a tight loop. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1568,7 +1568,7 @@
   {
     "name": "roku_read_component_m",
     "title": "Read a component's m",
-    "description": "Read a value from a component's `m` (its private state, e.g. m.readyForInteraction or m.videoPlayer.state) through RTA getComponentGlobalAAKeyPath. The component must include RTA_componentOperation: deploy with roku_deploy rta=true and list its XML in rtaComponents (the scene always gets it). Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Read a value from a component's `m` (its private state, e.g. m.readyForInteraction or m.videoPlayer.state) through RTA getComponentGlobalAAKeyPath. The component must include RTA_componentOperation: deploy with roku_deploy rta=true and list its XML in rtaComponents (the scene always gets it). Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1605,7 +1605,7 @@
   {
     "name": "roku_responsiveness",
     "title": "Render-thread responsiveness",
-    "description": "Measure render-thread responsiveness (jank) through RTA: action=start begins tracking on the device, read returns the data, stop ends it. The tracking lives on the device, so start, interact, then read. RTA marks this API deprecated for its 3.0. Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Measure render-thread responsiveness (jank) through RTA: action=start begins tracking on the device, read returns the data, stop ends it. The tracking lives on the device, so start, interact, then read. RTA marks this API deprecated for its 3.0. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
     "inputSchema": {
       "type": "object",
       "properties": {

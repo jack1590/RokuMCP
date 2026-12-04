@@ -65,8 +65,8 @@ const HEADER_SIZE = 8;
  */
 const DRAIN_MS = 5 * 60_000;
 
-/** Clients still waiting for late replies before they close (see drainRta). */
-const draining = new Set<RtaClient>();
+/** Every open client: drainRta waits for any that still has a request outstanding. */
+const clients = new Set<RtaClient>();
 
 /**
  * Waits, at most maxMs, for every RTA connection that is draining late replies: call it before a
@@ -74,7 +74,8 @@ const draining = new Set<RtaClient>();
  */
 export async function drainRta(maxMs = 10_000): Promise<void> {
   const until = Date.now() + maxMs;
-  while (draining.size > 0 && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+  const busy = () => [...clients].some((c) => c.outstanding > 0);
+  while (busy() && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
 }
 const MAX_FRAME_BYTES = 16 * 1024 * 1024;
 
@@ -87,10 +88,11 @@ export class RtaClient {
 
   private constructor(socket: Duplex) {
     this.socket = socket;
+    clients.add(this);
     socket.on('data', (chunk: Buffer | string) => this.onData(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
     socket.on('close', () => {
       this.connected = false;
-      draining.delete(this);
+      clients.delete(this);
       if (this.drainTimer) clearTimeout(this.drainTimer);
       for (const p of this.pending.values()) {
         clearTimeout(p.timer);
@@ -110,7 +112,8 @@ export class RtaClient {
       await client.send('setSettings', { logLevel: 'info' });
       return client;
     } catch (err) {
-      socket.destroy();
+      // Not destroy(): a late setSettings reply to a closed socket hangs the device task (see DRAIN_MS).
+      client.close();
       throw err;
     }
   }
@@ -123,13 +126,17 @@ export class RtaClient {
     this.connected = false;
     if (this.pending.size === 0) return this.destroy();
     this.closing = true;
-    draining.add(this);
     this.drainTimer = setTimeout(() => this.destroy(), DRAIN_MS);
     this.drainTimer.unref();
   }
 
+  /** Requests still waiting for a reply (abandoned ones included). */
+  get outstanding(): number {
+    return this.pending.size;
+  }
+
   private destroy(): void {
-    draining.delete(this);
+    clients.delete(this);
     if (this.drainTimer) clearTimeout(this.drainTimer);
     try { this.socket.destroy(); } catch { /* ignore */ }
   }
@@ -412,7 +419,8 @@ export async function observeField(options: FieldRef & { match?: string | number
       const r = await resolveNode(client, options.nodeId!);
       node = { base: r.base, keyPath: r.keyPath ?? '', field: options.field! };
     }
-    const args: Record<string, unknown> = { ...node, retryInterval: 100, retryTimeout: 2000 };
+    // The device's node-retry timer must end before we cancel, or it fires on a deleted request.
+    const args: Record<string, unknown> = { ...node, retryInterval: 100, retryTimeout: Math.max(0, Math.min(2000, timeoutMs - 200)) };
     if (options.match !== undefined) args.match = { ...node, value: options.match };
     // RTA 2.x: a recurring onFieldChange answers once when the observer is set, then when it fires.
     const watch = client.sendRecurring('onFieldChange', args, timeoutMs + 3000, (json) => (json.error || json.observerFired !== undefined ? json : undefined));
@@ -453,13 +461,14 @@ export interface FocusChainNode {
   ref: number;
 }
 
-const NODE_REF_KEY = 'rokumcp';
 
 /**
  * The focused node and every ancestor from the scene down ("MainScene > ... > TargetGroup#list").
  * storeNodeReferences walks the whole tree on the render thread, so this is not free on big scenes.
  */
 export function focusChain(options: TargetParams = {}): Promise<{ focused: FocusChainNode | null; keyPath?: string; chain: FocusChainNode[]; text: string }> {
+  // A key per call: parallel calls must not overwrite each other's stored references.
+  const NODE_REF_KEY = `rokumcp-${Math.random().toString(36).slice(2, 10)}`;
   return rta(options, async (client) => {
     const stored = await client.send('storeNodeReferences', { nodeRefKey: NODE_REF_KEY, includeNodeCountInfo: false, convertResponseToJsonCompatible: false }, 30_000);
     if (isRtaError(stored)) throw new RokuError('rta_error', `RTA error: ${JSON.stringify(stored.error)}`);

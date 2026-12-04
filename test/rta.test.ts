@@ -134,3 +134,32 @@ test('roku_deploy rta=true ships the ODC in the zip and leaves the source tree a
     setRceClientFactory(() => stubRce(world));
   }
 });
+
+test('a channel that already bundles RTA elsewhere keeps its copy and its helpers path', () => {
+  const dir = copyFixture();
+  try {
+    fs.mkdirSync(path.join(dir, 'components', 'rta'));
+    fs.writeFileSync(path.join(dir, 'components', 'rta', 'RTA_OnDeviceComponent.xml'), '<component name="RTA_OnDeviceComponent" extends="Group"></component>');
+    fs.writeFileSync(path.join(dir, 'components', 'rta', 'RTA_helpers.brs'), "' helpers");
+    injectRta(dir, []);
+    assert.ok(!fs.existsSync(path.join(dir, 'components', 'RTA_OnDeviceComponent.xml')), 'no second copy');
+    assert.match(fs.readFileSync(path.join(dir, 'components', 'MainScene.xml'), 'utf8'), /uri="pkg:\/components\/rta\/RTA_helpers.brs"/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('drainRta also waits for a request still in flight on an open client', async () => {
+  world.rtaDelayMs = 300;
+  try {
+    const client = await RtaClient.connect(await resolveTarget(RCE), 2000);
+    const reply = client.send('getValue', { base: 'scene', keyPath: '#title', field: 'text' }, 5000);
+    const t = Date.now();
+    await drainRta(3000);
+    assert.ok(Date.now() - t >= 250, 'waited for the in-flight reply');
+    await reply;
+    client.close();
+  } finally {
+    world.rtaDelayMs = 0;
+  }
+});

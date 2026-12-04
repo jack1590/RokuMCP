@@ -150,7 +150,7 @@ The `roku_edit_node` family talks to the RTA **On-Device Component** on TCP port
 
 ### The single most important rule
 
-> **Always prefer `uiElementId` (`RTA_<digits>`) over `name` or `id` when calling edit-UI tools.**
+> **Never address a node by its `name`. Use its `uiElementId` (`RTA_<digits>`) when the tree shows one, else its BrightScript `id` or a `#id` key path.**
 
 The `name` attribute you see in `roku_query_app_ui` is **not** an addressable id. A BrightScript `id` works (roku-mcp sends it as the scene key path `#id`), and so does a key path such as `#details.#list`. A `uiElementId` exists only after something assigned them (the SceneGraph Inspector does; `roku_deploy rta=true` alone does not): then prefer it.
 

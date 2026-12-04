@@ -11,7 +11,7 @@ import { RokuError } from './errors.js';
 const ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'rta');
 const DEVICE_FILES = ['RTA_OnDeviceComponent.brs', 'RTA_OnDeviceComponent.xml', 'RTA_OnDeviceComponentTask.brs', 'RTA_OnDeviceComponentTask.xml', 'RTA_helpers.brs'];
 const FUNCTION = '<function name="RTA_componentOperation" />';
-const SCRIPT = '<script type="text/brightscript" uri="pkg:/components/RTA_helpers.brs" />';
+const script = (uri: string) => `<script type="text/brightscript" uri="${uri}" />`;
 const ODC_NODE = '<RTA_OnDeviceComponent id="rtaOdc" />';
 
 function walk(dir: string, ext: string, out: string[] = []): string[] {
@@ -42,13 +42,13 @@ export function findSceneXml(stagingDir: string): string {
 }
 
 /** Adds RTA_componentOperation (and, for the scene, the ODC node) to one component XML. */
-function patchComponent(file: string, withOdc: boolean): boolean {
+function patchComponent(file: string, withOdc: boolean, helpersUri: string): boolean {
   let s = fs.readFileSync(file, 'utf8');
   const before = s;
   if (!s.includes('RTA_componentOperation')) {
     if (/<\/interface>/i.test(s)) s = s.replace(/<\/interface>/i, `    ${FUNCTION}\n</interface>`);
     else s = s.replace(/(<component\s[^>]*>)/i, `$1\n<interface>\n    ${FUNCTION}\n</interface>`);
-    s = s.replace(/(<\/interface>)/i, `$1\n${SCRIPT}`);
+    if (!/RTA_helpers\.brs/i.test(s)) s = s.replace(/(<\/interface>)/i, `$1\n${script(helpersUri)}`);
   }
   if (withOdc && !s.includes('<RTA_OnDeviceComponent')) {
     if (/<children>/i.test(s)) s = s.replace(/<children>/i, `<children>\n    ${ODC_NODE}`);
@@ -79,13 +79,14 @@ export function injectRta(stagingDir: string, components: string[] = []): { scen
   });
   const componentsDir = path.join(root, 'components');
   fs.mkdirSync(componentsDir, { recursive: true });
-  for (const f of DEVICE_FILES) {
-    const dest = path.join(componentsDir, f);
-    if (!fs.existsSync(dest)) fs.copyFileSync(path.join(ASSETS, f), dest);
-  }
+  // A channel that already bundles RTA (in any folder) keeps its own copy: two would not compile.
+  const bundled = walk(componentsDir, '.xml').some((x) => /<component\s[^>]*name\s*=\s*"RTA_OnDeviceComponent"/i.test(fs.readFileSync(x, 'utf8')));
+  if (!bundled) for (const f of DEVICE_FILES) fs.copyFileSync(path.join(ASSETS, f), path.join(componentsDir, f));
+  const helpers = walk(componentsDir, '.brs').find((f) => path.basename(f) === 'RTA_helpers.brs') ?? path.join(componentsDir, 'RTA_helpers.brs');
+  const helpersUri = `pkg:/${path.relative(root, helpers).split(path.sep).join('/')}`;
   const scene = findSceneXml(root);
   const patched: string[] = [];
-  if (patchComponent(scene, true)) patched.push(path.relative(root, scene));
-  for (const t of targets) if (t !== scene && patchComponent(t, false)) patched.push(path.relative(root, t));
+  if (patchComponent(scene, true, helpersUri)) patched.push(path.relative(root, scene));
+  for (const t of targets) if (t !== scene && patchComponent(t, false, helpersUri)) patched.push(path.relative(root, t));
   return { scene: path.relative(root, scene), patched };
 }

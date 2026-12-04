@@ -28,7 +28,7 @@ function rtaFailure(prefix: string, error: unknown): ToolResult {
 }
 
 const EDIT_UI_RULE =
-  ' Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. ' +
+  ' Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as "#id") or a key path like "#details.#list"; a name attribute is not addressable and returns OK while changing nothing. ' +
   'Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.';
 
 function summarizeResponse(json: RtaResponse): string {
@@ -223,8 +223,8 @@ export function registerEditUiTools(server: McpServer): void {
       title: 'Observe node field',
       annotations: READ_ONLY,
       description:
-        'Wait for a SceneGraph field to change (or match a specific value) via RTA onFieldChangeOnce. ' +
-        'Returns when the observer fires or the timeout elapses. Great for "wait until video starts playing" style assertions.' + EDIT_UI_RULE,
+        'Wait for a SceneGraph field to change (or match a specific value) via RTA onFieldChange (onFieldChangeOnce on an older On-Device Component). ' +
+        'Returns when the observer fires; no change within timeoutMs is an error. Great for "wait until video starts playing" style assertions.' + EDIT_UI_RULE,
       inputSchema: {
         ...targetParams,
         nodeId: z.string().optional().describe('uiElementId or scene id of the node'),
