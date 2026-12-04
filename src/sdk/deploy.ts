@@ -6,6 +6,7 @@ import { rokuDeploy } from 'roku-deploy';
 import { withBsprof } from 'roku-perf';
 import { resolveTarget, type TargetParams } from '../roku-config.js';
 import { RokuError } from './errors.js';
+import { injectRta } from './rta-inject.js';
 
 /** Whether either folder is, or contains, the other. Case-insensitive, since macOS file systems usually are. */
 export function overlaps(a: string, b: string): boolean {
@@ -26,6 +27,10 @@ export interface DeployOptions extends TargetParams {
   stagingDir?: string;
   /** Adds the BrightScript Profiler keys (bsprof_enable=1, bsprof_data_dest=network) to the staged manifest; rootDir is untouched. */
   profile?: boolean;
+  /** Injects the RTA On-Device Component into the staged channel (debug builds only); rootDir is untouched. */
+  rta?: boolean;
+  /** With rta: component XML paths (relative to rootDir) whose `m` should be readable; the scene is always included. */
+  rtaComponents?: string[];
 }
 
 /** Rewrites the staged copy of the manifest for a profiler stream; roku-deploy calls it before zipping. */
@@ -33,6 +38,15 @@ const profileManifest = ({ stagingDir }: { stagingDir: string }) => {
   const manifest = path.join(stagingDir, 'manifest');
   writeFileSync(manifest, withBsprof(readFileSync(manifest, 'utf8')));
 };
+
+/** The before-zip step for the staged copy: profiler manifest keys and/or the RTA injection. */
+function stagingStep(options: DeployOptions): ((info: { stagingDir: string }) => void) | undefined {
+  if (!options.profile && !options.rta) return undefined;
+  return (info) => {
+    if (options.profile) profileManifest(info);
+    if (options.rta) injectRta(info.stagingDir, options.rtaComponents);
+  };
+}
 
 /** Zips rootDir and sideloads it, replacing the dev channel and cold-starting it. */
 export async function deploy(options: DeployOptions): Promise<{ rootDir: string; label: string; identical: boolean }> {
@@ -65,12 +79,12 @@ export async function deploy(options: DeployOptions): Promise<{ rootDir: string;
   };
 
   if (target.rce) {
-    await rokuDeploy.createPackage(deployOptions, options.profile ? profileManifest : undefined);
+    await rokuDeploy.createPackage(deployOptions, stagingStep(options));
     const zipPath = rokuDeploy.getOutputZipFilePath(deployOptions);
     const result = await target.rce.instance.install(await fs.readFile(zipPath), path.basename(zipPath));
     return { rootDir: options.rootDir, label: target.label, identical: result.outcome === 'identical' };
   }
-  await rokuDeploy.deploy(deployOptions, options.profile ? profileManifest : undefined);
+  await rokuDeploy.deploy(deployOptions, stagingStep(options));
   return { rootDir: options.rootDir, label: target.label, identical: false };
 }
 

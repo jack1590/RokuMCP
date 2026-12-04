@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.12.0] - 2026-12-04
+
+### Added
+- `roku_count_nodes`: node counts in the running scene graph, total and per subtype (RTA `getAllCount`), to spot leaks before and after a flow.
+- `roku_get_focus_chain`: the focused node and all its ancestors, e.g. `MainScene > DetailsScreen#details > Group#list > Button#playButton` (RTA `storeNodeReferences` + `getFocusedNode`; the references are freed afterwards).
+- `roku_read_component_m`: read a value from a component's private `m`, such as `readyForInteraction` (RTA `getComponentGlobalAAKeyPath`).
+- `roku_responsiveness`: render-thread responsiveness testing, `start`, `read` and `stop` (RTA marks it deprecated for its 3.0).
+- `roku_deploy rta=true`, with optional `rtaComponents`: injects the roku-test-automation 2.2.2 On-Device Component (bundled, MIT) into the zipped package, adds it to the scene, and adds `RTA_componentOperation` to the scene and the listed components. The files on disk are not changed. Debug builds only.
+- The same operations in `rokuctl` and code mode: `rta.counts`, `rta.focus-chain`, `rta.m`, `rta.responsiveness`.
+
+### Fixed
+- A request that timed out on our side closed its RTA connection before the reply arrived. The RTA device task never gives up sending to a closed socket, so port 9000 then stayed dead until a cold redeploy. The connection now stays open until the late reply arrives (up to 5 minutes), and `rokuctl` waits up to 10 s for such replies before exiting. Verified on a Roku Premiere (OS 16.1).
+- Edit-UI tools given a BrightScript scene id (not an `RTA_<digits>` id) never reached the node: they sent `title.text` as the key path, which RTA does not resolve, so writes returned OK and changed nothing. They now send `#title` with the field separately, which works for reads, writes, focus, remove, create and observe.
+- `roku_observe_field` used `onFieldChangeOnce`, which the RTA 2.x On-Device Component does not handle. It now uses `onFieldChange` and cancels the observer when it fires or times out, and falls back to `onFieldChangeOnce` on an older component. No change within `timeoutMs` is now a `timeout` error (`rokuctl` exit 3).
+
 ## [1.11.0] - 2026-12-02
 
 ### Added

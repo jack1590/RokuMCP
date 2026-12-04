@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="DetailsScreen" extends="Group">
+<script type="text/brightscript" uri="pkg:/components/DetailsScreen.brs" />
+<children>
+    <Group id="list">
+        <Button id="playButton" text="Play" />
+    </Group>
+</children>
+</component>

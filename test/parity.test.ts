@@ -3,7 +3,9 @@
  * full result (text, images, isError) plus every request the fakes received with the
  * recording in test/parity/golden.json.
  *
- * The recording was made on master @ 80f87a6 (v1.9.0), before the SDK extraction.
+ * The recording was made on master @ 80f87a6 (v1.9.0), before the SDK extraction, and re-recorded
+ * on purpose in 1.12.0 for the RTA fixes (scene ids sent as "#id" with a separate field, observe
+ * through onFieldChange).
  * Re-record only on purpose: UPDATE_GOLDEN=1 npm test.
  *
  * Not covered here (they need the network or a downloaded binary): roku_discover (SSDP),
@@ -204,7 +206,7 @@ function steps(work: string): Step[] {
     add(`${label} observe missing args`, 'roku_observe_field', { ...t, field: 'text' });
     add(`${label} rta not in channel`, 'roku_edit_node', { ...t, nodeId: 'RTA_2', fields: { text: 'x' } }, { before: (w) => (w.rtaUp = false) });
   }
-  add('rta observe timeout', 'roku_observe_field', { ...RCE, keyPath: 'MainScene.x', timeoutMs: 100 }, { before: (w) => w.rtaSilent.add('onFieldChangeOnce') });
+  add('rta observe timeout', 'roku_observe_field', { ...RCE, keyPath: 'MainScene.x', timeoutMs: 100 }, { before: (w) => (w.rtaSilent.add('onFieldChangeOnce'), w.rtaSilent.add('onFieldChange')) });
   add('rta rce port closed', 'roku_get_value', { ...RCE, keyPath: 'a.b' }, { before: (w) => w.closedPorts.add(9000) });
   add('rta lan refused', 'roku_focus_node', { host: '127.0.0.1', nodeId: 'RTA_1' }, { before: (w) => (w.rtaUp = false) });
 
@@ -268,7 +270,9 @@ function normalizer(work: string) {
       .replace(/screenshot-\d+/g, 'screenshot-<ts>')
       .replace(/roku-mcp-staging-\d+/g, 'roku-mcp-staging-<ts>')
       .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, '<iso>')
-      .replace(/("(?:elapsedSeconds|billedMinutes|costUsd|billedMinutesAtStop|costUsdAtStop)\\?":\s*)[\d.]+/g, '$1<n>');
+      .replace(/("(?:elapsedSeconds|billedMinutes|costUsd|billedMinutesAtStop|costUsdAtStop)\\?":\s*)[\d.]+/g, '$1<n>')
+      // cancelRequest names the random id of the observer it ends.
+      .replace(/(cancelRequest \{\\"id\\":\\")[a-z0-9]+/g, '$1<rta-id>');
   };
 }
 

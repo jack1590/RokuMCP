@@ -17,7 +17,7 @@ Whatever name the user gave this MCP server in their client config (typically `r
 | Remote control (ECP) | `roku_keypress`, `roku_keypress_sequence`, `roku_type_text` |
 | Inspection | `roku_screenshot`, `roku_query_app_ui`, `roku_query_sg_nodes`, `roku_find_node`, `roku_get_focused_node`, `roku_query_media_player` |
 | Debug console (port 8085) | `roku_console_connect`, `roku_console_send`, `roku_console_read`, `roku_console_disconnect`, `roku_console_capture_start`, `roku_console_wait`, `roku_console_capture_stop`, `roku_console_capture_status` |
-| Runtime UI editing (RTA, port 9000) | `roku_edit_node`, `roku_set_node_visible`, `roku_move_node`, `roku_focus_node`, `roku_remove_node`, `roku_create_node`, `roku_get_value`, `roku_observe_field` |
+| Runtime UI editing (RTA, port 9000) | `roku_edit_node`, `roku_set_node_visible`, `roku_move_node`, `roku_focus_node`, `roku_remove_node`, `roku_create_node`, `roku_get_value`, `roku_observe_field`, `roku_count_nodes`, `roku_get_focus_chain`, `roku_read_component_m`, `roku_responsiveness` |
 | BrightScript profiler | `roku_bsprof_capture`, `analyze_bsprof`, `compare_bsprof`, `bsprof_info` |
 | Perfetto tracing (Roku OS 15.1+) | `roku_perfetto_enable`, `roku_perfetto_start`, `roku_perfetto_stop`, `analyze_perfetto`, `compare_perfetto`, `query_perfetto` |
 | Stream diagnosis | `roku_diagnose_stream` |
@@ -140,7 +140,7 @@ The `roku_edit_node` family talks to the RTA **On-Device Component** on TCP port
    - Every node in `roku_query_app_ui` has a `uiElementId="RTA_<digits>"` attribute, OR
    - Device log shows `[RTA][INFO] OnDeviceComponent init` at channel launch.
 
-   If RTA is missing, every edit-UI tool returns connection-refused. Tell the user to enable RTA via either:
+   If RTA is missing, every edit-UI tool returns connection-refused. The quickest fix is `roku_deploy rta=true` (it injects the On-Device Component into the zipped package only; add `rtaComponents` with the component XMLs whose `m` you need for `roku_read_component_m`). Or tell the user to enable RTA via either:
    - `"injectRdbOnDeviceComponent": true` in `launch.json` **plus** the marker comment `' vscode_rdb_on_device_component_entry` immediately after `screen.show()` in `main()`, or
    - Bundling the RTA `OnDeviceComponent` into the channel manually.
 
@@ -148,7 +148,7 @@ The `roku_edit_node` family talks to the RTA **On-Device Component** on TCP port
 
 > **Always prefer `uiElementId` (`RTA_<digits>`) over `name` or `id` when calling edit-UI tools.**
 
-The `name` attribute you see in `roku_query_app_ui` is **not** an addressable id. RTA's scene-base keyPath uses the BrightScript `id` field (which is rare in practice). Passing `name` will silently return `OK` while doing nothing on screen.
+The `name` attribute you see in `roku_query_app_ui` is **not** an addressable id. A BrightScript `id` works (roku-mcp sends it as the scene key path `#id`), and so does a key path such as `#details.#list`. A `uiElementId` exists only after something assigned them (the SceneGraph Inspector does; `roku_deploy rta=true` alone does not): then prefer it.
 
 Workflow when the user says "change the title to X":
 
@@ -160,7 +160,7 @@ Workflow when the user says "change the title to X":
 
 ### Common "OK but no change" causes
 
-- Used `name` (most common) — switch to `uiElementId`.
+- Used `name` (most common) — switch to the node's `id` or its `uiElementId`.
 - Parent is a `LayoutGroup` / `RowList` / `MarkupGrid` — writes to `translation`, `width`, `height` get overwritten by the parent's next layout pass. Mutate parent properties or detach the child.
 - The channel has an observer that rewrites the field every tick — mutate the model node it's bound to (often a `ContentNode` or AA on `m`).
 - The node was just rebuilt (e.g. row recycled) — re-pull `roku_query_app_ui` and use the fresh id.
@@ -194,6 +194,7 @@ When the user asks for an end-to-end test:
 - Don't repeatedly screenshot inside a single tight loop — one screenshot per significant UI change is enough.
 - Don't open multiple debug-console sessions: port 8085 takes one client, and each `roku_console_connect` serves exactly one `roku_console_read` or `roku_console_send`.
 - Don't pass `nodeId: "<some name attribute>"` to edit-UI tools and call it done without a `roku_get_value` readback.
+- Don't kill an RTA client mid-request: the device's port 9000 then stays dead until a cold redeploy. roku-mcp drains late replies itself; give other clients time to finish.
 - Don't mutate fields on RowList row children expecting them to stick — change the underlying `ContentNode` instead.
 - Don't assume Perfetto works on Roku OS <15.1 — fall back to `.bsprof` instead.
 - Don't invent IP addresses or passwords. If neither tool param, env, nor SSDP discovery yields a host, ask the user.

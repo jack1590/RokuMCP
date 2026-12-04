@@ -2320,7 +2320,7 @@
     },
     "calls": [
       "rta lan setSettings {\"logLevel\":\"info\"}",
-      "rta lan setValue {\"base\":\"scene\",\"keyPath\":\"title.text\",\"field\":\"text\",\"value\":\"x\"}"
+      "rta lan setValue {\"base\":\"scene\",\"keyPath\":\"#title\",\"field\":\"text\",\"value\":\"x\"}"
     ]
   },
   {
@@ -2337,14 +2337,14 @@
       "content": [
         {
           "type": "text",
-          "text": "Updated node \"missingNode\":\ntext = \"x\" -> RTA error: {\"message\":\"No node at missingNode.text\"}"
+          "text": "Updated node \"missingNode\":\ntext = \"x\" -> RTA error: {\"message\":\"No node at #missingNode\"}"
         }
       ],
       "isError": true
     },
     "calls": [
       "rta lan setSettings {\"logLevel\":\"info\"}",
-      "rta lan setValue {\"base\":\"scene\",\"keyPath\":\"missingNode.text\",\"field\":\"text\",\"value\":\"x\"}"
+      "rta lan setValue {\"base\":\"scene\",\"keyPath\":\"#missingNode\",\"field\":\"text\",\"value\":\"x\"}"
     ]
   },
   {
@@ -2405,7 +2405,7 @@
     },
     "calls": [
       "rta lan setSettings {\"logLevel\":\"info\"}",
-      "rta lan setValue {\"base\":\"scene\",\"keyPath\":\"title.visible\",\"field\":\"visible\",\"value\":true}"
+      "rta lan setValue {\"base\":\"scene\",\"keyPath\":\"#title\",\"field\":\"visible\",\"value\":true}"
     ]
   },
   {
@@ -2443,14 +2443,14 @@
       "content": [
         {
           "type": "text",
-          "text": "Moved \"missing\" to [1, 1] -> RTA error: {\"message\":\"No node at missing.translation\"}"
+          "text": "Moved \"missing\" to [1, 1] -> RTA error: {\"message\":\"No node at #missing\"}"
         }
       ],
       "isError": true
     },
     "calls": [
       "rta lan setSettings {\"logLevel\":\"info\"}",
-      "rta lan setValue {\"base\":\"scene\",\"keyPath\":\"missing.translation\",\"field\":\"translation\",\"value\":[1,1]}"
+      "rta lan setValue {\"base\":\"scene\",\"keyPath\":\"#missing\",\"field\":\"translation\",\"value\":[1,1]}"
     ]
   },
   {
@@ -2491,7 +2491,7 @@
     },
     "calls": [
       "rta lan setSettings {\"logLevel\":\"info\"}",
-      "rta lan focusNode {\"base\":\"scene\",\"keyPath\":\"menu\",\"on\":false}"
+      "rta lan focusNode {\"base\":\"scene\",\"keyPath\":\"#menu\",\"on\":false}"
     ]
   },
   {
@@ -2557,7 +2557,7 @@
     },
     "calls": [
       "rta lan setSettings {\"logLevel\":\"info\"}",
-      "rta lan createChild {\"base\":\"scene\",\"keyPath\":\"menu\",\"subtype\":\"Rectangle\",\"fields\":{}}"
+      "rta lan createChild {\"base\":\"scene\",\"keyPath\":\"#menu\",\"subtype\":\"Rectangle\",\"fields\":{}}"
     ]
   },
   {
@@ -2599,7 +2599,7 @@
     },
     "calls": [
       "rta lan setSettings {\"logLevel\":\"info\"}",
-      "rta lan getValue {\"base\":\"scene\",\"keyPath\":\"title.text\",\"field\":\"text\"}"
+      "rta lan getValue {\"base\":\"scene\",\"keyPath\":\"#title\",\"field\":\"text\"}"
     ]
   },
   {
@@ -2662,7 +2662,7 @@
     },
     "calls": [
       "rta lan setSettings {\"logLevel\":\"info\"}",
-      "rta lan getValue {\"base\":\"scene\",\"keyPath\":\"RTA_2.text\",\"field\":\"text\"}"
+      "rta lan getValue {\"base\":\"scene\",\"keyPath\":\"RTA_2\",\"field\":\"text\"}"
     ]
   },
   {
@@ -2724,7 +2724,8 @@
     },
     "calls": [
       "rta lan setSettings {\"logLevel\":\"info\"}",
-      "rta lan onFieldChangeOnce {\"base\":\"elementId\",\"keyPath\":\"RTA_2\",\"field\":\"text\",\"observerFireTimeout\":100,\"match\":\"Hi\"}"
+      "rta lan onFieldChange {\"base\":\"elementId\",\"keyPath\":\"RTA_2\",\"field\":\"text\",\"retryInterval\":100,\"retryTimeout\":2000,\"match\":{\"base\":\"elementId\",\"keyPath\":\"RTA_2\",\"field\":\"text\",\"value\":\"Hi\"}}",
+      "rta lan cancelRequest {\"id\":\"<rta-id>\"}"
     ]
   },
   {
@@ -2746,7 +2747,8 @@
     },
     "calls": [
       "rta lan setSettings {\"logLevel\":\"info\"}",
-      "rta lan onFieldChangeOnce {\"base\":\"scene\",\"keyPath\":\"title.visible\",\"field\":\"visible\",\"observerFireTimeout\":100}"
+      "rta lan onFieldChange {\"base\":\"scene\",\"keyPath\":\"#title\",\"field\":\"visible\",\"retryInterval\":100,\"retryTimeout\":2000}",
+      "rta lan cancelRequest {\"id\":\"<rta-id>\"}"
     ]
   },
   {
@@ -2767,7 +2769,8 @@
     },
     "calls": [
       "rta lan setSettings {\"logLevel\":\"info\"}",
-      "rta lan onFieldChangeOnce {\"base\":\"scene\",\"keyPath\":\"MainScene.video.state\",\"observerFireTimeout\":10000,\"match\":\"playing\"}"
+      "rta lan onFieldChange {\"base\":\"scene\",\"keyPath\":\"MainScene.video\",\"field\":\"state\",\"retryInterval\":100,\"retryTimeout\":2000,\"match\":{\"base\":\"scene\",\"keyPath\":\"MainScene.video\",\"field\":\"state\",\"value\":\"playing\"}}",
+      "rta lan cancelRequest {\"id\":\"<rta-id>\"}"
     ]
   },
   {
@@ -2865,7 +2868,7 @@
     "calls": [
       "rce bridge 400 9000",
       "rta rce setSettings {\"logLevel\":\"info\"}",
-      "rta rce setValue {\"base\":\"scene\",\"keyPath\":\"title.text\",\"field\":\"text\",\"value\":\"x\"}"
+      "rta rce setValue {\"base\":\"scene\",\"keyPath\":\"#title\",\"field\":\"text\",\"value\":\"x\"}"
     ]
   },
   {
@@ -2882,7 +2885,7 @@
       "content": [
         {
           "type": "text",
-          "text": "Updated node \"missingNode\":\ntext = \"x\" -> RTA error: {\"message\":\"No node at missingNode.text\"}"
+          "text": "Updated node \"missingNode\":\ntext = \"x\" -> RTA error: {\"message\":\"No node at #missingNode\"}"
         }
       ],
       "isError": true
@@ -2890,7 +2893,7 @@
     "calls": [
       "rce bridge 400 9000",
       "rta rce setSettings {\"logLevel\":\"info\"}",
-      "rta rce setValue {\"base\":\"scene\",\"keyPath\":\"missingNode.text\",\"field\":\"text\",\"value\":\"x\"}"
+      "rta rce setValue {\"base\":\"scene\",\"keyPath\":\"#missingNode\",\"field\":\"text\",\"value\":\"x\"}"
     ]
   },
   {
@@ -2953,7 +2956,7 @@
     "calls": [
       "rce bridge 400 9000",
       "rta rce setSettings {\"logLevel\":\"info\"}",
-      "rta rce setValue {\"base\":\"scene\",\"keyPath\":\"title.visible\",\"field\":\"visible\",\"value\":true}"
+      "rta rce setValue {\"base\":\"scene\",\"keyPath\":\"#title\",\"field\":\"visible\",\"value\":true}"
     ]
   },
   {
@@ -2992,7 +2995,7 @@
       "content": [
         {
           "type": "text",
-          "text": "Moved \"missing\" to [1, 1] -> RTA error: {\"message\":\"No node at missing.translation\"}"
+          "text": "Moved \"missing\" to [1, 1] -> RTA error: {\"message\":\"No node at #missing\"}"
         }
       ],
       "isError": true
@@ -3000,7 +3003,7 @@
     "calls": [
       "rce bridge 400 9000",
       "rta rce setSettings {\"logLevel\":\"info\"}",
-      "rta rce setValue {\"base\":\"scene\",\"keyPath\":\"missing.translation\",\"field\":\"translation\",\"value\":[1,1]}"
+      "rta rce setValue {\"base\":\"scene\",\"keyPath\":\"#missing\",\"field\":\"translation\",\"value\":[1,1]}"
     ]
   },
   {
@@ -3043,7 +3046,7 @@
     "calls": [
       "rce bridge 400 9000",
       "rta rce setSettings {\"logLevel\":\"info\"}",
-      "rta rce focusNode {\"base\":\"scene\",\"keyPath\":\"menu\",\"on\":false}"
+      "rta rce focusNode {\"base\":\"scene\",\"keyPath\":\"#menu\",\"on\":false}"
     ]
   },
   {
@@ -3112,7 +3115,7 @@
     "calls": [
       "rce bridge 400 9000",
       "rta rce setSettings {\"logLevel\":\"info\"}",
-      "rta rce createChild {\"base\":\"scene\",\"keyPath\":\"menu\",\"subtype\":\"Rectangle\",\"fields\":{}}"
+      "rta rce createChild {\"base\":\"scene\",\"keyPath\":\"#menu\",\"subtype\":\"Rectangle\",\"fields\":{}}"
     ]
   },
   {
@@ -3156,7 +3159,7 @@
     "calls": [
       "rce bridge 400 9000",
       "rta rce setSettings {\"logLevel\":\"info\"}",
-      "rta rce getValue {\"base\":\"scene\",\"keyPath\":\"title.text\",\"field\":\"text\"}"
+      "rta rce getValue {\"base\":\"scene\",\"keyPath\":\"#title\",\"field\":\"text\"}"
     ]
   },
   {
@@ -3222,7 +3225,7 @@
     "calls": [
       "rce bridge 400 9000",
       "rta rce setSettings {\"logLevel\":\"info\"}",
-      "rta rce getValue {\"base\":\"scene\",\"keyPath\":\"RTA_2.text\",\"field\":\"text\"}"
+      "rta rce getValue {\"base\":\"scene\",\"keyPath\":\"RTA_2\",\"field\":\"text\"}"
     ]
   },
   {
@@ -3286,7 +3289,8 @@
     "calls": [
       "rce bridge 400 9000",
       "rta rce setSettings {\"logLevel\":\"info\"}",
-      "rta rce onFieldChangeOnce {\"base\":\"elementId\",\"keyPath\":\"RTA_2\",\"field\":\"text\",\"observerFireTimeout\":100,\"match\":\"Hi\"}"
+      "rta rce onFieldChange {\"base\":\"elementId\",\"keyPath\":\"RTA_2\",\"field\":\"text\",\"retryInterval\":100,\"retryTimeout\":2000,\"match\":{\"base\":\"elementId\",\"keyPath\":\"RTA_2\",\"field\":\"text\",\"value\":\"Hi\"}}",
+      "rta rce cancelRequest {\"id\":\"<rta-id>\"}"
     ]
   },
   {
@@ -3309,7 +3313,8 @@
     "calls": [
       "rce bridge 400 9000",
       "rta rce setSettings {\"logLevel\":\"info\"}",
-      "rta rce onFieldChangeOnce {\"base\":\"scene\",\"keyPath\":\"title.visible\",\"field\":\"visible\",\"observerFireTimeout\":100}"
+      "rta rce onFieldChange {\"base\":\"scene\",\"keyPath\":\"#title\",\"field\":\"visible\",\"retryInterval\":100,\"retryTimeout\":2000}",
+      "rta rce cancelRequest {\"id\":\"<rta-id>\"}"
     ]
   },
   {
@@ -3331,7 +3336,8 @@
     "calls": [
       "rce bridge 400 9000",
       "rta rce setSettings {\"logLevel\":\"info\"}",
-      "rta rce onFieldChangeOnce {\"base\":\"scene\",\"keyPath\":\"MainScene.video.state\",\"observerFireTimeout\":10000,\"match\":\"playing\"}"
+      "rta rce onFieldChange {\"base\":\"scene\",\"keyPath\":\"MainScene.video\",\"field\":\"state\",\"retryInterval\":100,\"retryTimeout\":2000,\"match\":{\"base\":\"scene\",\"keyPath\":\"MainScene.video\",\"field\":\"state\",\"value\":\"playing\"}}",
+      "rta rce cancelRequest {\"id\":\"<rta-id>\"}"
     ]
   },
   {
@@ -3388,7 +3394,7 @@
       "content": [
         {
           "type": "text",
-          "text": "Observe field failed: Connection timed out — the Roku device did not respond. Check that it is on the same network and not blocked by a firewall.\n\nThis tool talks to the roku-test-automation (RTA) On-Device Component on TCP port 9000. If the connection is refused, the channel does not include RTA. To enable it, either bundle the RTA OnDeviceComponent in your channel OR (when sideloading via roku-debug) set `\"injectRdbOnDeviceComponent\": true` in launch.json and add the marker comment `' vscode_rdb_on_device_component_entry` immediately after `screen.show()` inside `main()`. A successful install logs `[RTA][INFO] OnDeviceComponent init` at channel launch."
+          "text": "x did not change within 100 ms (the observer was cancelled)."
         }
       ],
       "isError": true
@@ -3396,7 +3402,8 @@
     "calls": [
       "rce bridge 400 9000",
       "rta rce setSettings {\"logLevel\":\"info\"}",
-      "rta rce onFieldChangeOnce {\"base\":\"scene\",\"keyPath\":\"MainScene.x\",\"observerFireTimeout\":100}"
+      "rta rce onFieldChange {\"base\":\"scene\",\"keyPath\":\"MainScene\",\"field\":\"x\",\"retryInterval\":100,\"retryTimeout\":2000}",
+      "rta rce cancelRequest {\"id\":\"<rta-id>\"}"
     ]
   },
   {

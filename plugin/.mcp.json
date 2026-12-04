@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "roku-mcp@1.11.0"
+        "roku-mcp@1.12.0"
       ],
       "env": {
         "ROKU_DEVICE_HOST": "${user_config.ROKU_DEVICE_HOST}",

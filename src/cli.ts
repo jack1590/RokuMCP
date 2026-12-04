@@ -17,6 +17,7 @@ import { COMMANDS, commandShape, commandSummary, findCommand, parseCommandInput,
 import { describeError } from './sdk/describe.js';
 import { jsonify, toPlain } from './sdk/json.js';
 import { stopStartedRuns } from './rce.js';
+import { drainRta } from './sdk/rta.js';
 
 export const MAX_STDOUT_BYTES = 64 * 1024;
 
@@ -228,7 +229,8 @@ let finished = false;
 function finish(exitCode: number, stdout: string): void {
   if (finished) return;
   finished = true;
-  process.stdout.write(stdout + '\n', () => process.exit(exitCode));
+  // An RTA reply still due must be read first: the device's port 9000 dies if it sends to a closed socket.
+  process.stdout.write(stdout + '\n', () => void drainRta().finally(() => process.exit(exitCode)));
 }
 
 /** Stops any Cloud Device Run this process started; returns a sentence for the error message. */

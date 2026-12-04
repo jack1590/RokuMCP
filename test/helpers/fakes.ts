@@ -47,6 +47,8 @@ export class FakeWorld {
   rtaUp = true;
   /** RTA request types the fake never answers (to exercise timeouts). */
   rtaSilent = new Set<string>();
+  /** Delay before each RTA reply, in ms (for client-side timeouts). */
+  rtaDelayMs = 0;
   /** Device ports the RCE stub answers with a closed-port error. */
   closedPorts = new Set<number>();
   /** Cloud Device ids whose Run never becomes ready. */
@@ -107,12 +109,26 @@ export class FakeWorld {
         const req = JSON.parse(buf.subarray(8, 8 + len).toString('utf8'));
         buf = buf.subarray(8 + len + bin);
         this.log(`rta ${label} ${req.type} ${JSON.stringify(req.args)}`);
+        const reply = (o: Record<string, unknown>) => {
+          const body = JSON.stringify({ id: req.id, ...o });
+          const header = Buffer.alloc(8);
+          header.writeInt32LE(Buffer.byteLength(body), 0);
+          header.writeInt32LE(0, 4);
+          const send = () => write(Buffer.concat([header, Buffer.from(body)]));
+          if (this.rtaDelayMs) setTimeout(send, this.rtaDelayMs);
+          else send();
+        };
+        if (req.type === 'onFieldChange') {
+          // RTA 2.x: one reply when the observer is set, one when it fires (silenced: never fires).
+          reply({ timeTaken: 1 });
+          if (!this.rtaSilent.has('onFieldChange')) {
+            const match = req.args.match as { value?: unknown } | undefined;
+            reply(String(req.args.keyPath ?? '').includes('missing') ? { error: { message: `No node at ${req.args.keyPath}` } } : { observerFired: true, value: match?.value ?? 'changed', timeTaken: 5 });
+          }
+          continue;
+        }
         if (this.rtaSilent.has(req.type)) continue;
-        const body = JSON.stringify({ id: req.id, ...rtaResponse(req.type, req.args) });
-        const header = Buffer.alloc(8);
-        header.writeInt32LE(Buffer.byteLength(body), 0);
-        header.writeInt32LE(0, 4);
-        write(Buffer.concat([header, Buffer.from(body)]));
+        reply(rtaResponse(req.type, req.args));
       }
     };
   }
@@ -125,6 +141,27 @@ function rtaResponse(type: string, args: Record<string, unknown>): Record<string
       return { found: true, value: 'Hello', timeTaken: 3 };
     case 'onFieldChangeOnce':
       return { observerFired: true, value: args.match ?? 'changed', timeTaken: 5 };
+    case 'getAllCount':
+      return { totalNodes: 8, nodeCountByType: { Group: 3, Label: 2, Button: 1, MainScene: 1, Node: 1 }, timeTaken: 2 };
+    case 'storeNodeReferences':
+      return {
+        flatTree: [
+          { ref: 0, parentRef: -1, subtype: 'MainScene' },
+          { ref: 1, parentRef: 0, subtype: 'Group', id: 'menu' },
+          { ref: 2, parentRef: 1, subtype: 'Button', id: 'play' },
+          { ref: 3, parentRef: 0, subtype: 'Label', id: 'title' },
+        ],
+        timeTaken: 4,
+      };
+    case 'getFocusedNode':
+      return { ref: 2, keyPath: '#menu.#play', node: { subtype: 'Button', id: 'play' }, timeTaken: 1 };
+    case 'callFunc': {
+      if (String(args.keyPath) === '#nofunc') return { timeTaken: 1 };
+      const [, params] = args.funcParams as [string, { componentGlobalAAKeyPath: string }];
+      return params.componentGlobalAAKeyPath === 'bad' ? { value: { error: 'bad key path' } } : { value: { result: `m.${params.componentGlobalAAKeyPath}@${args.keyPath || 'scene'}` }, timeTaken: 1 };
+    }
+    case 'getResponsivenessTestingData':
+      return { periods: [{ duration: 960, percent: 100, tickCount: 60 }], testingTotals: { percent: 99.5 }, timeTaken: 1 };
     default:
       return { timeTaken: 1 };
   }

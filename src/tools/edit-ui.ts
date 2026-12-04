@@ -246,4 +246,92 @@ export function registerEditUiTools(server: McpServer): void {
       }
     }
   );
+
+  server.registerTool(
+    'roku_count_nodes',
+    {
+      title: 'Count SceneGraph nodes',
+      annotations: READ_ONLY,
+      description:
+        'Count the nodes in the running scene graph through RTA getAllCount: the total and the count per subtype, largest first. Compare a count before and after a flow to spot leaked nodes.' + EDIT_UI_RULE,
+      inputSchema: {
+        ...targetParams,
+        top: z.number().int().positive().optional().describe('Only the N most frequent subtypes (default: all)'),
+      },
+    },
+    async (params) => {
+      try {
+        return { content: [{ type: 'text', text: JSON.stringify(await sdk.nodeCounts(params), null, 2) }] };
+      } catch (error) {
+        return rtaFailure('Count nodes failed', error);
+      }
+    }
+  );
+
+  server.registerTool(
+    'roku_get_focus_chain',
+    {
+      title: 'Get focus chain',
+      annotations: READ_ONLY,
+      description:
+        'The focused node and all its ancestors from the scene down, e.g. "MainScene > HomeScreen#home > RowList#rows", through RTA storeNodeReferences and getFocusedNode. ' +
+        'It walks the whole tree on the render thread, so call it between steps, not in a tight loop.' + EDIT_UI_RULE,
+      inputSchema: { ...targetParams },
+    },
+    async (params) => {
+      try {
+        return { content: [{ type: 'text', text: JSON.stringify(await sdk.focusChain(params), null, 2) }] };
+      } catch (error) {
+        return rtaFailure('Get focus chain failed', error);
+      }
+    }
+  );
+
+  server.registerTool(
+    'roku_read_component_m',
+    {
+      title: "Read a component's m",
+      annotations: READ_ONLY,
+      description:
+        "Read a value from a component's `m` (its private state, e.g. m.readyForInteraction or m.videoPlayer.state) through RTA getComponentGlobalAAKeyPath. " +
+        'The component must include RTA_componentOperation: deploy with roku_deploy rta=true and list its XML in rtaComponents (the scene always gets it).' + EDIT_UI_RULE,
+      inputSchema: {
+        ...targetParams,
+        nodeId: z.string().optional().describe('uiElementId (RTA_<digits>) or scene key path of the component; omit for the scene'),
+        path: z.string().describe('Key path inside m, e.g. "readyForInteraction" or "videoPlayer.state"'),
+      },
+    },
+    async (params) => {
+      try {
+        return { content: [{ type: 'text', text: JSON.stringify(await sdk.componentM(params), null, 2) }] };
+      } catch (error) {
+        return rtaFailure("Read component m failed", error);
+      }
+    }
+  );
+
+  server.registerTool(
+    'roku_responsiveness',
+    {
+      title: 'Render-thread responsiveness',
+      annotations: WRITES,
+      description:
+        'Measure render-thread responsiveness (jank) through RTA: action=start begins tracking on the device, read returns the data, stop ends it. ' +
+        'The tracking lives on the device, so start, interact, then read. RTA marks this API deprecated for its 3.0.' + EDIT_UI_RULE,
+      inputSchema: {
+        ...targetParams,
+        action: z.enum(['start', 'read', 'stop']).describe('start, read or stop'),
+        periodTickCount: z.number().int().positive().optional().describe('start: ticks per period'),
+        periodsTrackCount: z.number().int().positive().optional().describe('start: how many periods to keep'),
+        tickDuration: z.number().int().positive().optional().describe('start: tick length in ms'),
+      },
+    },
+    async (params) => {
+      try {
+        return { content: [{ type: 'text', text: JSON.stringify(await sdk.responsiveness(params), null, 2) }] };
+      } catch (error) {
+        return rtaFailure('Responsiveness failed', error);
+      }
+    }
+  );
 }

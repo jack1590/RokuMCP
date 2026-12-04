@@ -91,7 +91,7 @@ test('device errors exit 1 with a stable code; timeouts exit 3', async () => {
   r = await cli('device.sleep', '5000', '--timeout', '50');
   assert.deepEqual([r.code, r.json.error.code], [3, 'timeout']);
 
-  world.rtaSilent.add('onFieldChangeOnce');
+  world.rtaSilent.add('onFieldChange');
   r = await cli('rta.observe', '--key-path', 'a.b', '--timeout-ms', '10', ...RCE);
   world.rtaSilent.clear();
   assert.deepEqual([r.code, r.json.error.code], [3, 'timeout']);
@@ -142,9 +142,9 @@ test('the rokuctl process prints one JSON line and sets the exit code', async ()
 
 test('review fixes: typed unions, strict --json, --, no echo, --out folder', async () => {
   let r = await cli('rta.observe', '--key-path', 'a.b', '--match', 'true', '--timeout-ms', '10', ...RCE);
-  assert.ok(world.calls.some((c) => c.includes('"match":true')), 'boolean, not "true"');
+  assert.ok(world.calls.some((c) => c.includes('"value":true}')), 'boolean, not "true"');
   r = await cli('rta.observe', '--key-path', 'a.b', '--match', '5', '--timeout-ms', '10', ...RCE);
-  assert.ok(world.calls.some((c) => c.includes('"match":5')));
+  assert.ok(world.calls.some((c) => c.includes('"value":5}')));
   r = await cli('ui.find', '--attr', 'text', '--value', '5', ...RCE);
   assert.equal(r.code, 0, 'a string-only field keeps "5" as text');
 

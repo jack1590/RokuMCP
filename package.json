@@ -1,6 +1,6 @@
 {
   "name": "roku-mcp",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "MCP server for Roku device automation on LAN devices and Roku Cloud Emulator (RCE): deploy, ECP control, screenshots, debug console, runtime UI editing, BrightScript and Perfetto profiling, and stream diagnosis",
   "type": "module",
   "main": "dist/index.js",
@@ -39,7 +39,7 @@
     "copy-assets": "node -e \"const fs=require('fs');fs.cpSync('src/assets','dist/assets',{recursive:true});fs.copyFileSync('src/stream/roku-specs.json','dist/stream/roku-specs.json')\"",
     "watch": "tsc --watch",
     "start": "node dist/index.js",
-    "build:test": "tsc -p tsconfig.test.json && node -e \"const fs=require('fs');fs.copyFileSync('src/stream/roku-specs.json','dist-test/src/stream/roku-specs.json');fs.copyFileSync('package.json','dist-test/package.json')\"",
+    "build:test": "tsc -p tsconfig.test.json && node -e \"const fs=require('fs');fs.copyFileSync('src/stream/roku-specs.json','dist-test/src/stream/roku-specs.json');fs.cpSync('src/assets','dist-test/src/assets',{recursive:true});fs.copyFileSync('package.json','dist-test/package.json')\"",
     "bench": "npm run build:test && node scripts/bench.mjs",
     "test": "npm run build:test && node --test --test-concurrency=1 \"dist-test/test/*.test.js\"",
     "prepublishOnly": "npm test",

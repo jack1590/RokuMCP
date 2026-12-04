@@ -51,12 +51,34 @@ interface PendingRequest {
   resolve: (json: any) => void;
   reject: (err: Error) => void;
   timer: NodeJS.Timeout;
+  /** Timed out on our side: its late reply is read and dropped. */
+  abandoned?: boolean;
+  /** Recurring request: called for every reply; true when done. */
+  onReply?: (json: any) => boolean;
 }
 
 const HEADER_SIZE = 8;
+/**
+ * The RTA device task spins forever if it sends a reply to a socket the client already closed
+ * (its send loop never gives up), and port 9000 then stays dead until the channel restarts.
+ * So a timed-out request keeps its socket open until the reply arrives, for at most this long.
+ */
+const DRAIN_MS = 5 * 60_000;
+
+/** Clients still waiting for late replies before they close (see drainRta). */
+const draining = new Set<RtaClient>();
+
+/**
+ * Waits, at most maxMs, for every RTA connection that is draining late replies: call it before a
+ * short-lived process (the CLI) exits, so the device never sends to a closed socket.
+ */
+export async function drainRta(maxMs = 10_000): Promise<void> {
+  const until = Date.now() + maxMs;
+  while (draining.size > 0 && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+}
 const MAX_FRAME_BYTES = 16 * 1024 * 1024;
 
-class RtaClient {
+export class RtaClient {
   private socket: Duplex;
   private connected = false;
   private pending = new Map<string, PendingRequest>();
@@ -68,9 +90,11 @@ class RtaClient {
     socket.on('data', (chunk: Buffer | string) => this.onData(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
     socket.on('close', () => {
       this.connected = false;
+      draining.delete(this);
+      if (this.drainTimer) clearTimeout(this.drainTimer);
       for (const p of this.pending.values()) {
         clearTimeout(p.timer);
-        p.reject(new Error('RTA socket closed before response was received'));
+        if (!p.abandoned) p.reject(new Error('RTA socket closed before response was received'));
       }
       this.pending.clear();
     });
@@ -91,9 +115,23 @@ class RtaClient {
     }
   }
 
+  private closing = false;
+  private drainTimer?: NodeJS.Timeout;
+
+  /** Closes now, or once every outstanding reply has arrived (see DRAIN_MS). */
   close(): void {
-    try { this.socket.destroy(); } catch { /* ignore */ }
     this.connected = false;
+    if (this.pending.size === 0) return this.destroy();
+    this.closing = true;
+    draining.add(this);
+    this.drainTimer = setTimeout(() => this.destroy(), DRAIN_MS);
+    this.drainTimer.unref();
+  }
+
+  private destroy(): void {
+    draining.delete(this);
+    if (this.drainTimer) clearTimeout(this.drainTimer);
+    try { this.socket.destroy(); } catch { /* ignore */ }
   }
 
   private onData(chunk: Buffer): void {
@@ -149,9 +187,14 @@ class RtaClient {
         const id = json.id as string | undefined;
         if (id && this.pending.has(id)) {
           const p = this.pending.get(id)!;
-          this.pending.delete(id);
-          clearTimeout(p.timer);
-          p.resolve(json);
+          if (p.onReply && !p.abandoned && !p.onReply(json)) {
+            // A recurring request stays registered until its handler is done.
+          } else if (!p.onReply || !p.abandoned) {
+            this.pending.delete(id);
+            clearTimeout(p.timer);
+            if (!p.abandoned && !p.onReply) p.resolve(json);
+          }
+          if (this.closing && this.pending.size === 0) this.destroy();
         }
       } catch {
         // ignore malformed responses
@@ -161,21 +204,58 @@ class RtaClient {
   }
 
   send(type: string, args: Record<string, unknown>, timeoutMs: number = DEFAULT_TIMEOUT_MS): Promise<any> {
-    if (!this.connected) return Promise.reject(new Error('RTA client not connected'));
+    return this.request(type, args, timeoutMs).promise;
+  }
+
+  /**
+   * A recurring request (onFieldChange): `handle` sees every reply and returns a value to finish.
+   * End it with cancelRequest and then forget(id), or close() keeps waiting for more replies.
+   */
+  sendRecurring<T>(type: string, args: Record<string, unknown>, timeoutMs: number, handle: (json: any) => T | undefined): { id: string; promise: Promise<T> } {
+    // Create the promise first: a socket may deliver replies while the request is still being written.
+    let done!: (v: T) => void;
+    let fail!: (e: unknown) => void;
+    const promise = new Promise<T>((resolve, reject) => {
+      done = resolve;
+      fail = reject;
+    });
+    const r = this.request(type, args, timeoutMs, (json) => {
+      const v = handle(json);
+      if (v === undefined) return false;
+      done(v);
+      return true;
+    });
+    r.promise.catch(fail);
+    return { id: r.id, promise };
+  }
+
+  /** Stops tracking a recurring request the device has cancelled. */
+  forget(id: string): void {
+    const p = this.pending.get(id);
+    if (!p) return;
+    clearTimeout(p.timer);
+    this.pending.delete(id);
+    if (this.closing && this.pending.size === 0) this.destroy();
+  }
+
+  private request(type: string, args: Record<string, unknown>, timeoutMs: number, onReply?: (json: any) => boolean): { id: string; promise: Promise<any> } {
+    if (!this.connected) return { id: '', promise: Promise.reject(new Error('RTA client not connected')) };
     const id = Math.random().toString(36).slice(2, 14);
-    const request: RtaRequest = { id, type, args, isRecuring: false };
+    const request: RtaRequest = { id, type, args, isRecuring: !!onReply };
     const stringPayload = JSON.stringify(request).replace(/[\x00-\x08\x0E-\x1F\x7F-\uFFFF]/g, '');
     const header = Buffer.alloc(HEADER_SIZE);
     header.writeInt32LE(Buffer.byteLength(stringPayload, 'utf-8'), 0);
     header.writeInt32LE(0, 4);
     const body = Buffer.from(stringPayload, 'utf-8');
 
-    return new Promise((resolve, reject) => {
+    const promise = new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
-        this.pending.delete(id);
+        // Keep it registered: the reply must still be read off the socket (see DRAIN_MS).
+        const p = this.pending.get(id);
+        if (p) p.abandoned = true;
         reject(new Error(`RTA request \`${type}\` timed out after ${timeoutMs}ms`));
       }, timeoutMs);
-      this.pending.set(id, { resolve, reject, timer });
+      this.pending.set(id, { resolve, reject, timer, onReply });
       this.socket.write(Buffer.concat([header, body]), (err) => {
         if (err) {
           this.pending.delete(id);
@@ -184,6 +264,7 @@ class RtaClient {
         }
       });
     });
+    return { id, promise };
   }
 }
 
@@ -197,7 +278,8 @@ async function resolveNode(client: RtaClient, nodeId: string): Promise<{ base: B
   if (/^RTA_\d+$/i.test(nodeId)) {
     return { base: 'elementId', keyPath: nodeId };
   }
-  return { base: 'scene', keyPath: nodeId };
+  // RTA finds a node by id with "#id" in a scene key path; a bare "id" was never found on a device.
+  return { base: 'scene', keyPath: nodeId.startsWith('#') || nodeId.includes('.') ? nodeId : `#${nodeId}` };
 }
 
 async function withClient<T>(target: RokuTarget, fn: (client: RtaClient) => Promise<T>): Promise<T> {
@@ -214,37 +296,13 @@ export function isRtaError(json: any): boolean {
 }
 
 /**
- * Build the `setValue` args for a node+field pair, matching how the VS Code
- * SceneGraph Inspector formats requests.
- *
- * - When `base` is `elementId`, the `keyPath` must be the bare elementId and
- *   the field name goes in the separate `field` arg. Appending `.field` to
- *   the elementId makes the OnDeviceComponent treat the whole string as a
- *   non-existent elementId, so the write silently no-ops while still
- *   returning a 200-style response. (Verified against firmware behavior.)
- * - When `base` is `scene` (or any other base), the field name is the last
- *   segment of the dotted keyPath, e.g. `MainScene.subtitle.text`.
+ * Build the `setValue` args for a node+field pair. RTA's device code takes the key path to the
+ * node and the field separately, for every base: its getValue appends ".field" itself, and its
+ * setValue sets `field` on the node the key path reaches. (A "keyPath.field" form was never found
+ * on a device for scene ids, so those writes returned OK and changed nothing.)
  */
-function buildSetValueArgs(
-  target: { base: Base; keyPath?: string },
-  field: string,
-  value: unknown
-): Record<string, unknown> {
-  if (target.base === 'elementId') {
-    return {
-      base: 'elementId',
-      keyPath: target.keyPath ?? '',
-      field,
-      value,
-    };
-  }
-  const keyPath = target.keyPath ? `${target.keyPath}.${field}` : field;
-  return {
-    base: target.base,
-    keyPath,
-    field,
-    value,
-  };
+function buildSetValueArgs(target: { base: Base; keyPath?: string }, field: string, value: unknown): Record<string, unknown> {
+  return { base: target.base, keyPath: target.keyPath ?? '', field, value };
 }
 
 /** An RTA response: the request id, `error` when it failed, and the request's result fields. */
@@ -259,8 +317,7 @@ async function rta<T>(options: TargetParams, fn: (client: RtaClient) => Promise<
 
 /** keyPath args for getValue and onFieldChangeOnce from nodeId + field (elementId keeps field separate). */
 function fieldArgs(node: { base: Base; keyPath?: string }, field: string, base: Base = node.base): Record<string, unknown> {
-  if (base === 'elementId') return { base, keyPath: node.keyPath ?? '', field };
-  return { base, keyPath: node.keyPath ? `${node.keyPath}.${field}` : field, field };
+  return { base, keyPath: node.keyPath ?? '', field };
 }
 
 export interface NodeRef extends TargetParams {
@@ -345,9 +402,135 @@ export async function observeField(options: FieldRef & { match?: string | number
   if (!options.keyPath && !(options.nodeId && options.field)) throw new RokuError('bad_args', NEED_KEYPATH, { bare: true });
   const timeoutMs = options.timeoutMs ?? 10_000;
   return withClient(device, async (client) => {
-    const baseArgs = options.keyPath ? { base: 'scene', keyPath: options.keyPath } : fieldArgs(await resolveNode(client, options.nodeId!), options.field!);
-    const args: Record<string, unknown> = { ...baseArgs, observerFireTimeout: timeoutMs };
-    if (options.match !== undefined) args.match = options.match;
-    return client.send('onFieldChangeOnce', args, timeoutMs + 2000);
+    let node: { base: Base; keyPath: string; field: string };
+    if (options.keyPath) {
+      // RTA observes a field on a node: the last key path segment is the field.
+      const parts = options.keyPath.split('.');
+      const field = parts.pop()!;
+      node = { base: 'scene', keyPath: parts.join('.'), field };
+    } else {
+      const r = await resolveNode(client, options.nodeId!);
+      node = { base: r.base, keyPath: r.keyPath ?? '', field: options.field! };
+    }
+    const args: Record<string, unknown> = { ...node, retryInterval: 100, retryTimeout: 2000 };
+    if (options.match !== undefined) args.match = { ...node, value: options.match };
+    // RTA 2.x: a recurring onFieldChange answers once when the observer is set, then when it fires.
+    const watch = client.sendRecurring('onFieldChange', args, timeoutMs + 3000, (json) => (json.error || json.observerFired !== undefined ? json : undefined));
+    watch.promise.catch(() => undefined); // a late timeout after the race is decided is not an error
+    let timer: NodeJS.Timeout | undefined;
+    const timedOut = new Promise<RtaResponse>((resolve) => (timer = setTimeout(() => resolve({ observerFired: false, timedOut: true }), timeoutMs)));
+    const json = await Promise.race([watch.promise, timedOut]).finally(() => clearTimeout(timer));
+    if (json.timedOut || json.observerFired !== undefined) {
+      // End the observer on the device before the connection closes.
+      const cancelled = await client.send('cancelRequest', { id: watch.id }).catch(() => undefined);
+      if (cancelled && !isRtaError(cancelled)) client.forget(watch.id);
+      if (json.timedOut) throw new RokuError('timeout', `${node.field} did not change within ${timeoutMs} ms (the observer was cancelled).`, { bare: true });
+      return json;
+    }
+    client.forget(watch.id);
+    if (/not handled/i.test(JSON.stringify(json.error ?? ''))) {
+      // An ODC older than 2.x only knows onFieldChangeOnce.
+      const legacy: Record<string, unknown> = options.keyPath ? { base: 'scene', keyPath: options.keyPath } : { base: node.base, keyPath: node.keyPath, field: node.field };
+      legacy.observerFireTimeout = timeoutMs;
+      if (options.match !== undefined) legacy.match = options.match;
+      return client.send('onFieldChangeOnce', legacy, timeoutMs + 2000);
+    }
+    return json;
+  });
+}
+
+/** Node counts in the running scene graph: the total and the count per subtype, largest first. */
+export async function nodeCounts(options: TargetParams & { top?: number } = {}): Promise<{ totalNodes: number; byType: Record<string, number> }> {
+  const json = await rta(options, (client) => client.send('getAllCount', { convertResponseToJsonCompatible: false }, 30_000));
+  if (isRtaError(json)) throw new RokuError('rta_error', `RTA error: ${JSON.stringify(json.error)}`);
+  const sorted = Object.entries((json.nodeCountByType ?? {}) as Record<string, number>).sort((a, b) => b[1] - a[1]);
+  return { totalNodes: json.totalNodes, byType: Object.fromEntries(options.top ? sorted.slice(0, options.top) : sorted) };
+}
+
+export interface FocusChainNode {
+  subtype: string;
+  id?: string;
+  ref: number;
+}
+
+const NODE_REF_KEY = 'rokumcp';
+
+/**
+ * The focused node and every ancestor from the scene down ("MainScene > ... > TargetGroup#list").
+ * storeNodeReferences walks the whole tree on the render thread, so this is not free on big scenes.
+ */
+export function focusChain(options: TargetParams = {}): Promise<{ focused: FocusChainNode | null; keyPath?: string; chain: FocusChainNode[]; text: string }> {
+  return rta(options, async (client) => {
+    const stored = await client.send('storeNodeReferences', { nodeRefKey: NODE_REF_KEY, includeNodeCountInfo: false, convertResponseToJsonCompatible: false }, 30_000);
+    if (isRtaError(stored)) throw new RokuError('rta_error', `RTA error: ${JSON.stringify(stored.error)}`);
+    try {
+      const focused = await client.send('getFocusedNode', { base: 'scene', nodeRefKey: NODE_REF_KEY, includeRef: true, responseMaxChildDepth: 0 });
+      if (isRtaError(focused)) throw new RokuError('rta_error', `RTA error: ${JSON.stringify(focused.error)}`);
+      type Flat = { ref: number; parentRef: number; subtype: string; id?: string };
+      const byRef = new Map<number, Flat>((stored.flatTree as Flat[]).map((n) => [n.ref, n]));
+      const chain: FocusChainNode[] = [];
+      for (let n = byRef.get(focused.ref); n; n = n.parentRef >= 0 ? byRef.get(n.parentRef) : undefined) {
+        chain.unshift({ subtype: n.subtype, ...(n.id ? { id: n.id } : {}), ref: n.ref });
+        if (chain.length > 500) break; // a malformed tree must not loop
+      }
+      const label = (n: FocusChainNode) => `${n.subtype}${n.id ? '#' + n.id : ''}`;
+      return { focused: chain.at(-1) ?? null, keyPath: focused.keyPath, chain, text: chain.map(label).join(' > ') };
+    } finally {
+      // Free the references on the device; a failure here does not change the answer.
+      await client.send('deleteNodeReferences', { nodeRefKey: NODE_REF_KEY }).catch(() => undefined);
+    }
+  });
+}
+
+export interface ComponentMOptions extends TargetParams {
+  /** uiElementId (RTA_<digits>) or scene key path of the component; omitted: the scene itself. */
+  nodeId?: string;
+  /** Key path inside the component's `m`, e.g. "readyForInteraction" or "videoPlayer.state". */
+  path: string;
+}
+
+/**
+ * Reads a value from a component's `m` through RTA_componentOperation, which the component must
+ * include (deploy with rta and list it in rtaComponents; the scene always gets it).
+ */
+export function componentM(options: ComponentMOptions): Promise<{ value: unknown }> {
+  return rta(options, async (client) => {
+    const node = options.nodeId ? await resolveNode(client, options.nodeId) : { base: 'scene' as Base, keyPath: '' };
+    const json = await client.send('callFunc', {
+      base: node.base,
+      keyPath: node.keyPath ?? '',
+      funcName: 'RTA_componentOperation',
+      funcParams: ['getComponentGlobalAAKeyPath', { componentGlobalAAKeyPath: options.path }],
+    });
+    if (isRtaError(json)) throw new RokuError('rta_error', `RTA error: ${JSON.stringify(json.error)}`);
+    if (!json?.value || typeof json.value !== 'object') {
+      throw new RokuError(
+        'no_component_operation',
+        `The component${options.nodeId ? ` "${options.nodeId}"` : ''} does not answer RTA_componentOperation. Deploy with rta=true and list its XML in rtaComponents (the scene is included by default).`
+      );
+    }
+    if (json.value.error) throw new RokuError('rta_error', `RTA error: ${typeof json.value.error === 'string' ? json.value.error : JSON.stringify(json.value.error)}`);
+    return { value: json.value.result };
+  });
+}
+
+/**
+ * Render-thread responsiveness (RTA; deprecated upstream for its 3.0): start, read the data, or stop.
+ * The state lives on the device, so start and read can be separate calls.
+ */
+export function responsiveness(
+  options: TargetParams & { action: 'start' | 'read' | 'stop'; periodTickCount?: number; periodsTrackCount?: number; tickDuration?: number }
+): Promise<RtaResponse> {
+  const type = { start: 'startResponsivenessTesting', read: 'getResponsivenessTestingData', stop: 'stopResponsivenessTesting' }[options.action];
+  const args =
+    options.action === 'start'
+      ? Object.fromEntries(Object.entries({ periodTickCount: options.periodTickCount, periodsTrackCount: options.periodsTrackCount, tickDuration: options.tickDuration }).filter(([, v]) => v !== undefined))
+      : {};
+  return rta(options, async (client) => {
+    const json = await client.send(type, args);
+    if (isRtaError(json)) throw new RokuError('rta_error', `RTA error: ${JSON.stringify(json.error)}`);
+    const { id: _id, ...rest } = json;
+    void _id;
+    return rest;
   });
 }

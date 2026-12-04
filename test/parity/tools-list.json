@@ -36,6 +36,17 @@
         "profile": {
           "description": "Enable the BrightScript Profiler for roku_bsprof_capture: adds bsprof_enable=1, bsprof_data_dest=network, bsprof_enable_mem=1 and bsprof_enable_lines=1 to the zipped manifest. The manifest on disk is not changed.",
           "type": "boolean"
+        },
+        "rta": {
+          "description": "Inject the roku-test-automation (RTA) On-Device Component into the zipped package, for the runtime UI tools (port 9000). Adds the component files, puts the component in the scene and lets the scene answer roku_read_component_m. Debug builds only; the files on disk are not changed.",
+          "type": "boolean"
+        },
+        "rtaComponents": {
+          "description": "With rta: component XML paths relative to rootDir (e.g. components/Screens/DetailsScreen.xml) whose m should be readable with roku_read_component_m",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -1490,6 +1501,157 @@
     },
     "annotations": {
       "readOnlyHint": true,
+      "destructiveHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "roku_count_nodes",
+    "title": "Count SceneGraph nodes",
+    "description": "Count the nodes in the running scene graph through RTA getAllCount: the total and the count per subtype, largest first. Compare a count before and after a flow to spot leaked nodes. Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "IP address or hostname of a Roku device on the LAN. Takes precedence over rceDevice and ROKU_RCE_DEVICE.",
+          "type": "string"
+        },
+        "rceDevice": {
+          "description": "Roku Cloud Emulator Cloud Device id or exact name (defaults to ROKU_RCE_DEVICE). The device must have a running Run (see roku_rce_start).",
+          "type": "string"
+        },
+        "top": {
+          "description": "Only the N most frequent subtypes (default: all)",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "roku_get_focus_chain",
+    "title": "Get focus chain",
+    "description": "The focused node and all its ancestors from the scene down, e.g. \"MainScene > HomeScreen#home > RowList#rows\", through RTA storeNodeReferences and getFocusedNode. It walks the whole tree on the render thread, so call it between steps, not in a tight loop. Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "IP address or hostname of a Roku device on the LAN. Takes precedence over rceDevice and ROKU_RCE_DEVICE.",
+          "type": "string"
+        },
+        "rceDevice": {
+          "description": "Roku Cloud Emulator Cloud Device id or exact name (defaults to ROKU_RCE_DEVICE). The device must have a running Run (see roku_rce_start).",
+          "type": "string"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "roku_read_component_m",
+    "title": "Read a component's m",
+    "description": "Read a value from a component's `m` (its private state, e.g. m.readyForInteraction or m.videoPlayer.state) through RTA getComponentGlobalAAKeyPath. The component must include RTA_componentOperation: deploy with roku_deploy rta=true and list its XML in rtaComponents (the scene always gets it). Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "IP address or hostname of a Roku device on the LAN. Takes precedence over rceDevice and ROKU_RCE_DEVICE.",
+          "type": "string"
+        },
+        "rceDevice": {
+          "description": "Roku Cloud Emulator Cloud Device id or exact name (defaults to ROKU_RCE_DEVICE). The device must have a running Run (see roku_rce_start).",
+          "type": "string"
+        },
+        "nodeId": {
+          "description": "uiElementId (RTA_<digits>) or scene key path of the component; omit for the scene",
+          "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "description": "Key path inside m, e.g. \"readyForInteraction\" or \"videoPlayer.state\""
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "roku_responsiveness",
+    "title": "Render-thread responsiveness",
+    "description": "Measure render-thread responsiveness (jank) through RTA: action=start begins tracking on the device, read returns the data, stop ends it. The tracking lives on the device, so start, interact, then read. RTA marks this API deprecated for its 3.0. Address nodes by their uiElementId (RTA_<digits>) from roku_query_app_ui; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "IP address or hostname of a Roku device on the LAN. Takes precedence over rceDevice and ROKU_RCE_DEVICE.",
+          "type": "string"
+        },
+        "rceDevice": {
+          "description": "Roku Cloud Emulator Cloud Device id or exact name (defaults to ROKU_RCE_DEVICE). The device must have a running Run (see roku_rce_start).",
+          "type": "string"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "start",
+            "read",
+            "stop"
+          ],
+          "description": "start, read or stop"
+        },
+        "periodTickCount": {
+          "description": "start: ticks per period",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "periodsTrackCount": {
+          "description": "start: how many periods to keep",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "tickDuration": {
+          "description": "start: tick length in ms",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
       "destructiveHint": false
     },
     "execution": {

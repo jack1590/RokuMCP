@@ -27,6 +27,14 @@ export function registerDeployTools(server: McpServer): void {
           .boolean()
           .optional()
           .describe('Enable the BrightScript Profiler for roku_bsprof_capture: adds bsprof_enable=1, bsprof_data_dest=network, bsprof_enable_mem=1 and bsprof_enable_lines=1 to the zipped manifest. The manifest on disk is not changed.'),
+        rta: z
+          .boolean()
+          .optional()
+          .describe('Inject the roku-test-automation (RTA) On-Device Component into the zipped package, for the runtime UI tools (port 9000). Adds the component files, puts the component in the scene and lets the scene answer roku_read_component_m. Debug builds only; the files on disk are not changed.'),
+        rtaComponents: z
+          .array(z.string())
+          .optional()
+          .describe('With rta: component XML paths relative to rootDir (e.g. components/Screens/DetailsScreen.xml) whose m should be readable with roku_read_component_m'),
       },
     },
     async (params) => {
@@ -34,7 +42,8 @@ export function registerDeployTools(server: McpServer): void {
         const result = await sdk.deploy(params);
         const note =
           (result.identical ? ' (the device reported the package as identical to the installed one)' : '') +
-          (params.profile ? ' with the BrightScript Profiler enabled (capture with roku_bsprof_capture)' : '');
+          (params.profile ? ' with the BrightScript Profiler enabled (capture with roku_bsprof_capture)' : '') +
+          (params.rta ? ' with the RTA On-Device Component injected (port 9000)' : '');
         return ok(`Successfully deployed app from ${result.rootDir} to ${result.label}${note}`);
       } catch (error) {
         return fail('Deploy failed', error);

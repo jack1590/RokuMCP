@@ -431,19 +431,31 @@ Edit the SceneGraph UI of a running sideloaded dev channel without redeploying �
 | `roku_remove_node` | Detach a node from its parent at runtime (RTA `removeNode`) |
 | `roku_create_node` | Create a new node and append it to a parent by id (RTA `createChild`) |
 | `roku_get_value` | Read a field value (or full `keyPath`) from the running scene (RTA `getValue`) |
-| `roku_observe_field` | Wait for a field to change or match a value (RTA `onFieldChangeOnce`) — great for "wait until X" assertions |
+| `roku_observe_field` | Wait for a field to change or match a value (RTA `onFieldChange`, cancelled once it fires; `onFieldChangeOnce` on an older ODC). If it does not fire within `timeoutMs`, it returns a `timeout` error |
+| `roku_count_nodes` | Count the nodes in the scene graph, total and per subtype (RTA `getAllCount`): compare before and after a flow to spot leaks |
+| `roku_get_focus_chain` | The focused node and its ancestors, e.g. `MainScene > DetailsScreen#details > Group#list > Button#playButton` (RTA `storeNodeReferences` + `getFocusedNode`) |
+| `roku_read_component_m` | Read a value from a component's private `m`, e.g. `readyForInteraction` or `videoPlayer.state` (RTA `getComponentGlobalAAKeyPath`; the component must include `RTA_componentOperation`) |
+| `roku_responsiveness` | Render-thread responsiveness: `start`, `read`, `stop` (RTA's responsiveness testing, which it marks deprecated for its 3.0) |
 
 **How it works.** Each tool opens a short-lived TCP connection to the RTA On-Device Component (port 9000) in the running channel, sends a length-prefixed JSON request (`setValue` / `getValue` / `focusNode` / ...) and parses the framed JSON response. Mutations apply on the SceneGraph thread without breaking into the debugger.
 
+**Port 9000 and timeouts.** The RTA device task never gives up sending a reply to a client that has closed its socket, so a client that disconnects mid-request leaves port 9000 dead until the channel is redeployed cold. roku-mcp therefore keeps a connection open after a request times out, until the late reply arrives (up to 5 minutes), and `rokuctl` waits up to 10 s for such replies before it exits. Do not kill other RTA clients mid-request either.
+
 **Node addressing.** `nodeId` accepts either:
 - A `uiElementId` like `RTA_1773` (visible in the `roku_query_sg_nodes` / `roku_query_app_ui` output for every node when RTA is running). This is the most robust target.
-- A real BrightScript `id` attribute defined on the node in the channel source.
+- A real BrightScript `id` attribute defined on the node in the channel source, such as `title` (sent as the scene key path `#title`), or a key path such as `#details.#list`.
 
-Anything matching `/^RTA_\d+$/` is sent with RTA `base: "elementId"`; otherwise it's sent with `base: "scene"`.
+Anything matching `/^RTA_\d+$/` is sent with RTA `base: "elementId"`; otherwise it's sent with `base: "scene"`. A `uiElementId` exists only after something assigns them (the SceneGraph Inspector does); with `roku_deploy rta=true` alone, address nodes by their id.
 
 #### Required: install the RTA On-Device Component in your channel
 
-These tools only work when the channel under test bundles RTA. You have two options:
+These tools only work when the channel under test bundles RTA. You have three options:
+
+**Option 0 — `roku_deploy rta=true` (no channel change).** roku-mcp copies the On-Device Component files of roku-test-automation 2.2.2 (bundled, MIT) into the staged package, adds the component to your scene, and adds `RTA_componentOperation` to the scene and to every component XML you list in `rtaComponents` (so `roku_read_component_m` can read their `m`). Your files on disk are not changed. Use it for debug builds only.
+
+```
+roku_deploy rootDir=/path/to/dist rta=true rtaComponents=["components/Screens/DetailsScreen.xml"]
+```
 
 **Option A — let `roku-debug` inject RTA on every sideload (recommended for VS Code users).**
 
