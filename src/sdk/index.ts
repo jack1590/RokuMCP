@@ -17,11 +17,13 @@ import * as profiler from './profiler.js';
 import * as perfetto from './perfetto.js';
 import * as stream from './stream.js';
 import * as rce from './rce.js';
+import * as speech from './speech.js';
 
 export { RokuError } from './errors.js';
 export type { TargetParams } from '../roku-config.js';
 export { discover, deviceInfo, activeApp, mediaPlayer, launch, sleep } from './device.js';
 export { keypress, keySequence, typeText } from './input.js';
+export { listen } from './speech.js';
 export { NO_DEV_CHANNEL, appUi, sgNodes, findNode, focusedNode } from './ui.js';
 export { overlaps, deploy, deleteDevChannel } from './deploy.js';
 export { screenshot } from './screenshot.js';
@@ -62,7 +64,7 @@ export function createRoku(defaults: TargetParams = {}) {
       launch: b(device.launch),
       sleep: device.sleep,
     },
-    input: { keypress: b(input.keypress), keySequence: b(input.keySequence), typeText: b(input.typeText) },
+    input: { keypress: b(input.keypress), keySequence: b(input.keySequence), typeText: b(input.typeText), listen: b(speech.listen) },
     ui: { appUi: b(ui.appUi), sgNodes: b(ui.sgNodes), findNode: b(ui.findNode), focusedNode: b(ui.focusedNode), screenshot: b(shots.screenshot) },
     app: { deploy: b(deployment.deploy), deleteDevChannel: b(deployment.deleteDevChannel) },
     console: {

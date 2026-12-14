@@ -14,6 +14,7 @@ Work in small steps: observe, act, wait, verify. Never check the screen right af
 3. Wait: `roku_sleep` 500 to 2000 ms so rendering, animations and network settle.
 4. Verify: `roku_find_node` (by `nodeId`, or `attr` + `value`) or `roku_get_focused_node`. For video, `roku_query_media_player`: `state` is `play`, `pause`, `buffer`, `stop` or `none`, with `position`, `duration` and `error`.
 5. Take one more `roku_screenshot` only when the visual state matters.
+6. For accessibility checks, `roku_listen keys=[...]` presses the keys and returns what Audio Guide said after each one (macOS 26+ with a USB HDMI capture card; see AGENTS.md).
 
 ### In code mode (`roku_run`)
 

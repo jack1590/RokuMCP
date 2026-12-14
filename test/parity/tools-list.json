@@ -190,6 +190,68 @@
     }
   },
   {
+    "name": "roku_listen",
+    "title": "Hear Audio Guide speech",
+    "description": "Hear what the Roku's Audio Guide (screen reader) says: records the device's HDMI audio through a USB capture card on this Mac while pressing keys, then transcribes it on-device (no audio leaves the Mac). Returns the transcript and the text spoken after each key press (words still being spoken at the next press land under that key: raise gapMs for a clean split). Needs macOS 26+ and the Xcode command line tools (a Swift helper is compiled on first use; the first call per locale downloads Apple's speech model), Audio Guide turned on (Settings > Accessibility, or press * (Info) four times) and a LAN device. Takes about 0.5 s + gapMs per key + tailMs (at most 300 s), plus 2-4 s to open the input and transcribe; sends progress notifications. One call at a time. A short clip can come back empty or a word off: raise gapMs/tailMs and keep the recording with file.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "IP address or hostname of a Roku device on the LAN. Takes precedence over rceDevice and ROKU_RCE_DEVICE.",
+          "type": "string"
+        },
+        "rceDevice": {
+          "description": "Roku Cloud Emulator Cloud Device id or exact name (defaults to ROKU_RCE_DEVICE). The device must have a running Run (see roku_rce_start).",
+          "type": "string"
+        },
+        "keys": {
+          "default": [],
+          "description": "Keys to press in order (as in roku_keypress); \"wait\" presses nothing for one gap. Empty: just listen for tailMs.",
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "gapMs": {
+          "default": 3000,
+          "description": "Milliseconds after each key before the next (default 3000)",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30000
+        },
+        "tailMs": {
+          "default": 4000,
+          "description": "Milliseconds to keep recording after the last key (default 4000)",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60000
+        },
+        "audioDevice": {
+          "description": "Capture card to record, by name or index (an unknown name fails with the list of inputs). Defaults to ROKU_AUDIO_DEVICE, then the first capture card found by name. A microphone also records the room, so only the user can choose one, by setting ROKU_AUDIO_DEVICE.",
+          "type": "string"
+        },
+        "locale": {
+          "default": "en-US",
+          "description": "Speech locale (default en-US), e.g. es-MX",
+          "type": "string"
+        },
+        "file": {
+          "description": "Keep the normalized recording (.wav) at this path",
+          "type": "string"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
     "name": "roku_launch",
     "title": "Launch channel",
     "description": "Launch or deep-link into a channel on the Roku device. Use appId \"dev\" for the sideloaded developer channel.",

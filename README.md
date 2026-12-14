@@ -1,6 +1,6 @@
 # roku-mcp
 
-A [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server for Roku device automation. Exposes tools for app deployment, ECP remote control, screenshot capture, SceneGraph node inspection, BrightScript debug console access, profiling, and stream diagnosis. It drives Roku devices on your local network and, since 1.9.0, [Roku Cloud Emulator (RCE)](#roku-cloud-emulator-rce) Cloud Devices.
+A [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server for Roku device automation. Exposes tools for app deployment, ECP remote control, screenshot capture, SceneGraph node inspection, BrightScript debug console access, Audio Guide speech capture (macOS), profiling, and stream diagnosis. It drives Roku devices on your local network and, since 1.9.0, [Roku Cloud Emulator (RCE)](#roku-cloud-emulator-rce) Cloud Devices.
 
 ## Install
 
@@ -300,6 +300,7 @@ rokuctl code.run ./watch.js
 | `ROKU_RCE_PASSWORD` | none | Developer password of the RCE Cloud Device |
 | `ROKU_MCP_ENV_FILE` | none | Absolute path to an extra `.env` file to load (see below) |
 | `ROKU_MCP_MODE` | none | `code` for [code mode](#code-mode); anything else, or unset, is the full tool set |
+| `ROKU_AUDIO_DEVICE` | none | Audio input `roku_listen` records (name or index). Unset: the first capture card found by name. The only way to choose a microphone |
 
 Device-facing tools accept a `host` parameter and an `rceDevice` parameter, which override the environment variables. `roku_deploy`, `roku_delete_dev_channel`, `roku_screenshot` and `roku_diagnose_stream` (for `captureLive`) also accept `password`. The target is chosen in this order: the `host` parameter, then the `rceDevice` parameter, then `ROKU_RCE_DEVICE`, then `ROKU_DEVICE_HOST` (or its aliases, including values from `.env`), then SSDP discovery.
 
@@ -363,7 +364,7 @@ RCE Cloud Devices start with "Control by mobile apps" set to **Limited**, and in
 | Works through the same paths, not separately verified | `roku_keypress_sequence`, `roku_type_text`, `roku_launch`, `roku_console_connect`, `roku_console_read`, `roku_console_send`, `roku_console_disconnect` |
 | Needs the Permissive setting (403 in Limited mode; the error explains the fix) | `roku_query_app_ui`, `roku_query_sg_nodes`, `roku_find_node`, `roku_get_focused_node`, `roku_query_media_player` |
 | Unverified | The runtime UI editing tools (`roku_edit_node`, `roku_set_node_visible`, `roku_move_node`, `roku_focus_node`, `roku_remove_node`, `roku_create_node`, `roku_get_value`, `roku_observe_field`). They try an RCE bridge to port 9000. Without RTA in the channel, RCE answered 502 and the tools report that port 9000 is closed. Whether RCE bridges port 9000 when RTA is present has not been tested. |
-| Not supported (the tool returns an error naming the alternative) | `roku_perfetto_enable`, `roku_perfetto_start` (roku-perfetto needs direct access to the device), `roku_discover` (LAN only; use `roku_rce_list_devices`), `roku_diagnose_stream` with `captureLive` |
+| Not supported (the tool returns an error naming the alternative) | `roku_perfetto_enable`, `roku_perfetto_start` (roku-perfetto needs direct access to the device), `roku_discover` (LAN only; use `roku_rce_list_devices`), `roku_diagnose_stream` with `captureLive`, `roku_listen` (records a device next to the Mac) |
 
 Tools that only read local files (`analyze_*`, `compare_*`, `query_perfetto`, `bsprof_info`, `roku_perfetto_stop`, `roku_sleep`, and `roku_diagnose_stream` without `captureLive`) do not depend on the device.
 
@@ -400,6 +401,7 @@ Every RCE tool other than the list and status tools affects billing: a Run costs
 | `roku_keypress` | Send a single key press (Home, Select, Up, Down, Left, Right, Back, etc.) |
 | `roku_keypress_sequence` | Send multiple key presses in sequence with configurable delay |
 | `roku_type_text` | Type a text string into the focused field (e.g. email, password, search). The result reports only the character count |
+| `roku_listen` | Hear what Audio Guide says: press keys while recording the HDMI audio, get the transcript and the text spoken after each key (see [Audio Guide speech](#audio-guide-speech)) |
 | `roku_launch` | Launch or deep-link into a channel (`restart: true` exits it first) |
 | `roku_query_device_info` | Get device model, firmware, serial number, network info |
 | `roku_query_active_app` | Get the currently running app |
@@ -409,6 +411,26 @@ Every RCE tool other than the list and status tools affects billing: a Run costs
 | `roku_find_node` | Search the UI tree for a node whose id or name matches `nodeId`, or by any attribute (subtype, text, etc.) |
 | `roku_get_focused_node` | Get the currently focused node with all its properties |
 | `roku_sleep` | Wait for a specified duration, clamped to 30000 ms (useful between navigation steps) |
+
+### Audio Guide speech
+
+`roku_listen` (`rokuctl input.listen <key>...`, `roku.input.listen` in code mode) lets an agent hear what the Roku's Audio Guide says. It records the device's HDMI audio through a USB capture card on the Mac (AVFoundation, at the card's own format) while it presses keys, then transcribes it on the Mac with Apple's SpeechAnalyzer. No audio leaves the Mac. The idea comes from [roku-speech-capture](https://github.com/markwpearce/roku-speech-capture); here the keys go through ECP, so `rokubot` is not needed.
+
+```bash
+rokuctl input.listen Down Down Right                  # transcript, plus what was said after each key
+rokuctl input.listen Down --gap-ms 4000 --file run.wav # longer gap, keep the recording
+```
+
+It needs:
+
+- macOS 26+ and the Xcode command line tools (`xcode-select --install`). A small Swift helper that records (AVFoundation) and transcribes is compiled into `~/Library/Caches/roku-mcp` on first use. Before any key is pressed, each call checks the locale and downloads Apple's speech model for it the first time.
+- A USB HDMI capture card between the Roku and the TV, picked by name ("USB Digital Audio", "HDMI", "Capture"...). For a card with another name, set `ROKU_AUDIO_DEVICE` (name or index; an unknown name fails with the list of inputs), or pass the card as `audioDevice`.
+- Microphone permission for the app running roku-mcp (terminal, editor or MCP client), in System Settings > Privacy & Security > Microphone. macOS asks it for every audio input, capture cards included; without it the recording is silent.
+- Audio Guide on: Settings > Accessibility > Audio Guide, or press `*` (Info) four times.
+
+No card? A microphone near the TV works, less accurately, but it also records anything said in the room and that gets transcribed. So `audioDevice` accepts only capture cards: to use a microphone, set it yourself in `ROKU_AUDIO_DEVICE`.
+
+The result has `transcript`, `presses` (each key, when it was pressed and the text that followed it), `maxVolumeDb` and a `hint` when the recording was silent or held no speech. Speech is credited to the key pressed before it. When Audio Guide is still talking at the next key press, its last words land under that key: raise `gapMs` for a clean split. A short clip can come back empty or a word off; raise `gapMs`/`tailMs` and keep the recording with `file` (kept even if transcription fails). `locale` takes any locale SpeechAnalyzer supports (`es-MX`, `pt-BR`, ...); an unsupported one fails with the list before anything is pressed. One call runs at a time, with at most 50 keys and 300 s of recording. The tool sends progress notifications, and cancelling it stops the key presses and the recording. LAN devices only.
 
 ### Screenshot
 
@@ -547,6 +569,7 @@ HAR exports from an HTTP proxy such as [roxy](https://github.com/oscarsanchez/ro
 - Node.js 22+ (roku-perf requires it; 22.13+ for code mode: its sandbox uses the stable permission model)
 - A Roku device with [Developer Mode](https://developer.roku.com/docs/developer-program/getting-started/developer-setup.md) enabled on the same network, or a Roku Cloud Emulator account (`ROKU_RCE_TOKEN`) with a Cloud Device
 - For screenshots and deploy: a sideloaded dev channel must be running
+- For `roku_listen`: macOS 26+, the Xcode command line tools and a USB HDMI capture card (see [Audio Guide speech](#audio-guide-speech))
 
 ## Privacy
 
@@ -557,7 +580,7 @@ The server runs on your machine and has no telemetry or analytics. It sends data
 - stream URLs that you pass to `roku_diagnose_stream`, to fetch the manifest;
 - the npm registry, when `npx` downloads the server.
 
-Device passwords and the Cloud Emulator token are read from the plugin settings, tool parameters or your environment, are used only for those requests, and are never written to tool output or log files. Screenshots, console captures and traces are saved to local files that you choose. Nothing is collected or retained by the author.
+Device passwords and the Cloud Emulator token are read from the plugin settings, tool parameters or your environment, are used only for those requests, and are never written to tool output or log files. Screenshots, console captures and traces are saved to local files that you choose. `roku_listen` records the audio input it names in its result, transcribes it on the Mac and deletes the recording unless you pass `file`. With a microphone, that includes anything said in the room. Nothing is collected or retained by the author.
 
 ## License
 

@@ -19,7 +19,7 @@ const SECRET_DIR = /^(\.git|\.ssh|\.aws|\.azure|\.gnupg|\.docker|\.kube|\.config
  * run later outside the sandbox (test runners pick up *.test.mjs anywhere in the project).
  */
 // No .md or .html: CLAUDE.md, AGENTS.md and similar files are loaded as agent instructions.
-const WRITABLE_EXT = /\.(txt|log|json|csv|tsv|xml|png|jpe?g|trace|bsprof|har|chlsj)$/i;
+const WRITABLE_EXT = /\.(txt|log|json|csv|tsv|xml|png|jpe?g|trace|bsprof|har|chlsj|wav)$/i;
 /** Config files that build tools discover anywhere in a project (Nx project.json, package.json, rc files). */
 const TOOL_CONFIG = /^(package|project|tsconfig.*|jsconfig.*|deno|bunfig|lerna|nx|turbo|renovate|vercel|netlify|app|manifest|composer|.*\.config|\..*rc.*)\.json$/i;
 

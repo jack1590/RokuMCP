@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.14.0] - 2026-12-14
+
+### Added
+- `roku_listen` (`rokuctl input.listen <key>...`, `roku.input.listen`): hear what Audio Guide says. Records the device's HDMI audio through a USB capture card while pressing keys, transcribes it on the Mac with SpeechAnalyzer (macOS 26+), and returns the transcript plus the text spoken after each key, using word timestamps. Idea from [roku-speech-capture](https://github.com/markwpearce/roku-speech-capture) (MIT, notice kept in the bundled transcriber); keys go through ECP, so `rokubot` is not needed.
+  - Records with AVFoundation in a bundled Swift helper, not ffmpeg: ffmpeg 7.1 dropped about 70% of a MacroSilicon capture card's samples, so the speech played fast and came back garbled. No ffmpeg needed. The recording is peak-normalized to -1 dBFS before transcription.
+  - The locale, the Mac and the speech model are checked (and the model downloaded) before any key is pressed; `locale` takes any SpeechAnalyzer locale, e.g. `es-MX`.
+  - Records a capture card picked by name, or the input in `ROKU_AUDIO_DEVICE`. `audioDevice` may name only a capture card (or that configured input): a microphone also records the room, so only the user can choose one.
+  - Reports `maxVolumeDb`, a `hint` when the recording is silent or holds no speech, and a `warning` when the speech locale cannot be reserved. A recording that stops early (input unplugged) fails the call. A denied Microphone permission is reported as `microphone_denied`, not as silence. `file` keeps the recording even when transcription fails.
+  - One call at a time, at most 50 keys and 300 s of recording. Sends progress notifications; cancelling the call, or a `roku_run` script ending, stops the key presses and the recording. When the server exits, the recorder is killed and its temp folder removed; the recorder's own time cap bounds one left by a hard kill.
+- Plugin setting and `server.json` variable `ROKU_AUDIO_DEVICE`.
+- Code mode can write `.wav` files (the `file` option of `roku.input.listen`).
+
 ## [1.13.0] - 2026-12-07
 
 ### Added

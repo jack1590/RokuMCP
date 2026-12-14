@@ -1,7 +1,7 @@
 {
   "name": "roku-mcp",
-  "description": "Unofficial. Roku device automation for Claude Code on LAN dev devices and Roku Cloud Emulator (RCE) Cloud Devices: sideload deploy, ECP remote control, screenshots, debug console, runtime SceneGraph UI editing, BrightScript and Perfetto profiling, and stream failure diagnosis. Not affiliated with or endorsed by Roku, Inc.",
-  "version": "1.13.0",
+  "description": "Unofficial. Roku device automation for Claude Code on LAN dev devices and Roku Cloud Emulator (RCE) Cloud Devices: sideload deploy, ECP remote control, screenshots, debug console, runtime SceneGraph UI editing, Audio Guide speech capture (macOS), BrightScript and Perfetto profiling, and stream failure diagnosis. Not affiliated with or endorsed by Roku, Inc.",
+  "version": "1.14.0",
   "author": {
     "name": "jack1590"
   },
@@ -43,6 +43,12 @@
       "type": "string",
       "title": "Server mode",
       "description": "Optional. \"code\" for code mode (roku_run, roku_sdk_docs, roku_screenshot; needs Node.js 22.13+). Leave empty for the full tool set.",
+      "sensitive": false
+    },
+    "ROKU_AUDIO_DEVICE": {
+      "type": "string",
+      "title": "Audio input for roku_listen",
+      "description": "Optional. macOS audio input (name or index) that roku_listen records, such as an HDMI capture card. Leave empty to pick the first capture card found by name.",
       "sensitive": false
     }
   },

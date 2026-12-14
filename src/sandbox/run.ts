@@ -123,7 +123,7 @@ function childEnv(): NodeJS.ProcessEnv {
 }
 
 /** Calls that only wait (device, console, observer, Cloud Device start/stop): they use the wait lane. */
-const WAIT_CALLS = new Set(['device.sleep', 'console.wait', 'console.capture', 'console.captureStart', 'rta.observe', 'rce.start', 'rce.stop', 'profile.capture']);
+const WAIT_CALLS = new Set(['device.sleep', 'console.wait', 'console.capture', 'console.captureStart', 'rta.observe', 'rce.start', 'rce.stop', 'profile.capture', 'input.listen']);
 
 interface Lane {
   max: number;
@@ -289,6 +289,8 @@ class Dispatcher {
       input.maxBytes = RUN_LIMITS.maxCaptureBytes;
       input.analyzeMaxBytes = RUN_LIMITS.maxSummaryBytes;
     }
+    // A killed script must not leave the server pressing keys and recording.
+    if (command.name === 'input.listen') input.signal = this.ended.signal;
     if (command.name === 'rce.start') return toPlain(await this.trackStart(command, input)).data;
     return toPlain(await command.run(input)).data;
   }

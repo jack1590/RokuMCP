@@ -59,6 +59,7 @@ export const COMMANDS: Command[] = [
   { name: 'input.keypress', tool: 'roku_keypress', positional: ['key'], run: sdk.keypress },
   { name: 'input.keys', tool: 'roku_keypress_sequence', positional: ['keys...'], run: sdk.keySequence },
   { name: 'input.type', tool: 'roku_type_text', positional: ['text'], run: sdk.typeText },
+  { name: 'input.listen', tool: 'roku_listen', positional: ['keys...'], run: sdk.listen },
   { name: 'ui.app-ui', tool: 'roku_query_app_ui', run: sdk.appUi },
   { name: 'ui.sg-nodes', tool: 'roku_query_sg_nodes', positional: ['type', 'nodeId'], run: sdk.sgNodes },
   { name: 'ui.find', tool: 'roku_find_node', positional: ['nodeId'], run: sdk.findNode },

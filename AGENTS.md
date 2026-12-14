@@ -15,6 +15,7 @@ Whatever name the user gave this MCP server in their client config (typically `r
 | Discovery & device | `roku_discover`, `roku_query_device_info`, `roku_query_active_app`, `roku_sleep` |
 | Deploy | `roku_deploy`, `roku_delete_dev_channel`, `roku_launch` |
 | Remote control (ECP) | `roku_keypress`, `roku_keypress_sequence`, `roku_type_text` |
+| Audio Guide speech (macOS 26+, capture card) | `roku_listen` |
 | Inspection | `roku_screenshot`, `roku_query_app_ui`, `roku_query_sg_nodes`, `roku_find_node`, `roku_get_focused_node`, `roku_query_media_player` |
 | Debug console (port 8085) | `roku_console_connect`, `roku_console_send`, `roku_console_read`, `roku_console_disconnect`, `roku_console_capture_start`, `roku_console_wait`, `roku_console_capture_stop`, `roku_console_capture_status` |
 | Runtime UI editing (RTA, port 9000) | `roku_edit_node`, `roku_set_node_visible`, `roku_move_node`, `roku_focus_node`, `roku_remove_node`, `roku_create_node`, `roku_get_value`, `roku_observe_field`, `roku_count_nodes`, `roku_get_focus_chain`, `roku_get_node_tree`, `roku_find_nodes_at_location`, `roku_read_component_m`, `roku_responsiveness` |
@@ -110,6 +111,16 @@ roku_screenshot                       # optional pixel-level verify
 - For text fields: first focus with `roku_keypress` (or RTA `roku_focus_node`), then `roku_type_text`.
 - For video tests: `roku_query_media_player` is the source of truth (`state` ∈ `{play, pause, buffer, stop, none}`, plus `position`, `duration`, `error`).
 - `roku_console_connect` opens a connection for **one** `roku_console_read` or `roku_console_send` call, which then closes it; there is no persistent debugger session. To stream the console or wait for a log line, use the console capture tools below.
+
+## Audio Guide speech (`roku_listen`)
+
+To check what the Roku's Audio Guide (screen reader) says, call `roku_listen keys=[...]`. It records the HDMI audio through a USB capture card on this Mac while pressing the keys, and returns `transcript` plus `presses[]` (each key with the text spoken after it). Before blaming the channel:
+
+- The tool needs macOS 26+, the Xcode command line tools and a capture card. Its error names whatever is missing: tell the user, do not guess a device. `audioDevice` accepts only a capture card; a microphone records the room, so only the user can set one, with `ROKU_AUDIO_DEVICE`.
+- A `hint` saying the recording is silent means no audio reached the card, or Audio Guide is off (Settings > Accessibility, or `*` (Info) pressed four times). It can also mean the app running roku-mcp lacks Microphone permission, which macOS requires for capture cards too. Ask the user before turning Audio Guide on: it is a device setting.
+- Speech is credited to the key pressed before it; words still being spoken at the next press land under that key. Use a larger `gapMs` (4000+) when the split matters.
+- An empty or near-miss transcript usually means the clip was short: retry with a larger `gapMs`/`tailMs`, and pass `file` so a person can listen.
+- One call runs at a time, with at most 50 keys and 300 s of recording: split longer flows. Not supported on Roku Cloud Emulator.
 
 ## Console capture (record to file, wait for a line)
 

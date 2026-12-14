@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { READ_ONLY, WRITES, targetParams } from '../roku-config.js';
 import * as sdk from '../sdk/index.js';
-import { fail, ok } from './result.js';
+import { fail, jsonify, ok } from './result.js';
 
 export function registerEcpTools(server: McpServer): void {
   server.registerTool(
@@ -72,6 +72,38 @@ export function registerEcpTools(server: McpServer): void {
         return ok(`Key sequence sent: ${params.keys.join(', ')}`);
       } catch (error) {
         return fail('Key sequence failed', error);
+      }
+    }
+  );
+
+  server.registerTool(
+    'roku_listen',
+    {
+      title: 'Hear Audio Guide speech',
+      annotations: WRITES,
+      description:
+        "Hear what the Roku's Audio Guide (screen reader) says: records the device's HDMI audio through a USB capture card on this Mac while pressing keys, then transcribes it on-device (no audio leaves the Mac). Returns the transcript and the text spoken after each key press (words still being spoken at the next press land under that key: raise gapMs for a clean split). Needs macOS 26+ and the Xcode command line tools (a Swift helper is compiled on first use; the first call per locale downloads Apple's speech model), Audio Guide turned on (Settings > Accessibility, or press * (Info) four times) and a LAN device. Takes about 0.5 s + gapMs per key + tailMs (at most 300 s), plus 2-4 s to open the input and transcribe; sends progress notifications. One call at a time. A short clip can come back empty or a word off: raise gapMs/tailMs and keep the recording with file.",
+      inputSchema: {
+        ...targetParams,
+        keys: z.array(z.string()).max(50).optional().default([]).describe('Keys to press in order (as in roku_keypress); "wait" presses nothing for one gap. Empty: just listen for tailMs.'),
+        gapMs: z.number().int().min(0).max(30000).optional().default(3000).describe('Milliseconds after each key before the next (default 3000)'),
+        tailMs: z.number().int().min(0).max(60000).optional().default(4000).describe('Milliseconds to keep recording after the last key (default 4000)'),
+        audioDevice: z.string().optional().describe('Capture card to record, by name or index (an unknown name fails with the list of inputs). Defaults to ROKU_AUDIO_DEVICE, then the first capture card found by name. A microphone also records the room, so only the user can choose one, by setting ROKU_AUDIO_DEVICE.'),
+        locale: z.string().optional().default('en-US').describe('Speech locale (default en-US), e.g. es-MX'),
+        file: z.string().optional().describe('Keep the normalized recording (.wav) at this path'),
+      },
+    },
+    async (params, extra) => {
+      try {
+        const token = extra._meta?.progressToken;
+        const onProgress =
+          token === undefined
+            ? undefined
+            : (progress: number, total: number, message: string) =>
+                void extra.sendNotification({ method: 'notifications/progress', params: { progressToken: token, progress, total, message } }).catch(() => {});
+        return ok(jsonify(await sdk.listen({ ...params, signal: extra.signal, onProgress })));
+      } catch (error) {
+        return fail('Listen failed', error);
       }
     }
   );
