@@ -26,6 +26,15 @@ Both clients start the server with `npx -y roku-mcp@<version>`, pinned to the ex
 
 Configure your AI client below. Every platform uses the same launch line; only the config file and reload step change.
 
+Keep the device address and password in your project's `.env`, not in the client config (client configs such as `.cursor/mcp.json` are often committed). The server reads the `.env` in the folder it starts in, and understands the names Roku projects already use:
+
+```
+ROKU_IP=192.168.1.100
+ROKU_DEV_PASSWORD=your-password
+```
+
+List `.env` in `.gitignore`. No wrapper such as `dotenv-cli` and no `export ROKU_DEVICE_HOST=$ROKU_IP` mapping is needed. See [Environment Variables](#environment-variables) for every name.
+
 <details>
 <summary><strong>Cursor</strong> — agent-mode tools, auto-discovers MCP servers</summary>
 
@@ -39,22 +48,19 @@ Configure your AI client below. Every platform uses the same launch line; only t
     "roku": {
       "command": "npx",
       "args": ["-y", "roku-mcp"],
-      "env": {
-        "ROKU_DEVICE_HOST": "192.168.1.XXX",
-        "ROKU_DEVICE_PASSWORD": "your-password"
-      }
+      "cwd": "${workspaceFolder}"
     }
   }
 }
 ```
 
-Then reload the window (`Cmd+Shift+P` / `Ctrl+Shift+P` → **Developer: Reload Window**).
+`cwd` starts the server in the project folder, so it reads the project `.env`. Then reload the window (`Cmd+Shift+P` / `Ctrl+Shift+P` → **Developer: Reload Window**).
 
 **Verify:** open **Cursor Settings → MCP** and confirm the `roku` row shows a green dot. If it appears disabled, click the toggle. In a new agent chat, type `list roku tools` — you should see `roku_deploy`, `roku_screenshot`, etc.
 
 **Routing rule (recommended):** the repo also ships an [`AGENTS.md`](./AGENTS.md). Cursor picks it up automatically, so the agent knows the canonical *observe → act → wait → verify* loop and the RTA `uiElementId` gotcha without you having to re-explain it every session.
 
-**Troubleshoot:** if the server stays grey/disabled, check `View → Output → MCP Logs` — the most common cause is `ROKU_DEVICE_HOST` unreachable on the LAN. Omit the `env` block entirely to fall back to SSDP auto-discovery.
+**Troubleshoot:** if the server stays grey/disabled, check `View → Output → MCP Logs` — the most common cause is the device in `.env` being unreachable on the LAN. Without a device address the server falls back to SSDP auto-discovery.
 
 </details>
 
@@ -71,10 +77,7 @@ Then reload the window (`Cmd+Shift+P` / `Ctrl+Shift+P` → **Developer: Reload W
     "roku": {
       "command": "npx",
       "args": ["-y", "roku-mcp"],
-      "env": {
-        "ROKU_DEVICE_HOST": "192.168.1.XXX",
-        "ROKU_DEVICE_PASSWORD": "your-password"
-      }
+      "envFile": "${workspaceFolder}/.env"
     }
   }
 }
@@ -105,15 +108,14 @@ Reload the window (`Cmd+Shift+P` / `Ctrl+Shift+P` → **Developer: Reload Window
       "command": "npx",
       "args": ["-y", "roku-mcp"],
       "env": {
-        "ROKU_DEVICE_HOST": "192.168.1.XXX",
-        "ROKU_DEVICE_PASSWORD": "your-password"
+        "ROKU_MCP_ENV_FILE": "/absolute/path/to/your-project/.env"
       }
     }
   }
 }
 ```
 
-Fully quit and restart Claude Desktop (the menu-bar icon must close — `Cmd+Q` on macOS).
+Claude Desktop does not start the server in a project folder, so `ROKU_MCP_ENV_FILE` points it at your project's `.env`. Fully quit and restart Claude Desktop (the menu-bar icon must close — `Cmd+Q` on macOS).
 
 **Verify:** open a new chat. The 🛠️ icon in the input bar should list `roku-mcp` with all its tools. Ask "take a Roku screenshot" — Claude will request approval for `roku_screenshot` and run it.
 
@@ -135,15 +137,14 @@ Fully quit and restart Claude Desktop (the menu-bar icon must close — `Cmd+Q` 
       "command": "npx",
       "args": ["-y", "roku-mcp"],
       "env": {
-        "ROKU_DEVICE_HOST": "192.168.1.XXX",
-        "ROKU_DEVICE_PASSWORD": "your-password"
+        "ROKU_MCP_ENV_FILE": "/absolute/path/to/your-project/.env"
       }
     }
   }
 }
 ```
 
-Reload the window. In Cascade settings, refresh the MCP server list.
+`ROKU_MCP_ENV_FILE` points the server at your project's `.env`; Windsurf may not start it in the project folder. Reload the window. In Cascade settings, refresh the MCP server list.
 
 **Verify:** ask Cascade "list available MCP tools" — `roku_*` entries should appear.
 
@@ -159,10 +160,9 @@ The server speaks the standard MCP **stdio** transport. Anywhere you can declare
 ```
 command: npx
 args:    ["-y", "roku-mcp"]
-env:     { ROKU_DEVICE_HOST: "...", ROKU_DEVICE_PASSWORD: "..." }
 ```
 
-…the server runs. Both env vars are optional: omit `ROKU_DEVICE_HOST` to use SSDP auto-discovery on the LAN, and pass `host` / `password` on each tool call to override.
+…the server runs, reading the `.env` of the folder it starts in. Claude Code starts project servers (`.mcp.json` in the repo root) in the project folder, so that config needs nothing else. Where a client starts it elsewhere, set `ROKU_MCP_ENV_FILE` to the absolute path of the project `.env`. Without a device address the server uses SSDP auto-discovery on the LAN, and `host` / `password` on a tool call override everything.
 
 The repo-root [`AGENTS.md`](./AGENTS.md) is picked up automatically by Claude Code, OpenCode, Codex CLI, and any other tool that follows the AGENTS.md convention, so those agents inherit the same usage guidance without extra setup.
 
@@ -323,6 +323,30 @@ works unchanged. Do not map variables in the MCP `env` block (`"ROKU_DEVICE_HOST
 - **Other clients** (Cursor, Claude Desktop, Windsurf, ...): project-level configs usually start the server in the project folder. If your client does not, set `ROKU_MCP_ENV_FILE` to the absolute path of the env file in the `env` block.
 
 Empty `ROKU_*` values are ignored, so a blank value from a client config does not hide the `.env`.
+
+### Replacing a `dotenv-cli` wrapper
+
+Older setups loaded the project `.env` with `dotenv-cli` and renamed the variables in a shell:
+
+```json
+"roku": {
+  "command": "npx",
+  "args": ["-y", "dotenv-cli", "-e", ".env", "--", "sh", "-c",
+           "export ROKU_DEVICE_HOST=\"$ROKU_IP\" ROKU_DEVICE_PASSWORD=\"$ROKU_DEV_PASSWORD\" ROKU_MCP_MODE=code; exec npx -y roku-mcp@1.13.0"]
+}
+```
+
+The server does both steps itself: it loads the `.env` from its working directory and reads `ROKU_IP` and `ROKU_DEV_PASSWORD` as aliases. The same setup is:
+
+```json
+"roku": {
+  "command": "npx",
+  "args": ["-y", "roku-mcp"],
+  "env": { "ROKU_MCP_MODE": "code" }
+}
+```
+
+Add `"cwd": "${workspaceFolder}"` in Cursor, as in [Install](#install). Without the shell, the server also starts faster, works on Windows, and is not stuck on the version pinned in the `exec` line: pin `roku-mcp@<version>` only if you want to.
 
 ## Roku Cloud Emulator (RCE)
 
