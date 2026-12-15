@@ -134,7 +134,11 @@ export class FakeWorld {
   }
 }
 
+/** RTA request types the fake answers with an error (tests add and remove them). */
+export const rtaFailures = new Set<string>();
+
 function rtaResponse(type: string, args: Record<string, unknown>): Record<string, unknown> {
+  if (rtaFailures.has(type)) return { error: { message: `${type} failed` } };
   if (String(args.keyPath ?? '').includes('missing')) return { error: { message: `No node at ${args.keyPath}` } };
   switch (type) {
     case 'getValue':
@@ -166,6 +170,8 @@ function rtaResponse(type: string, args: Record<string, unknown>): Record<string
       const [, params] = args.funcParams as [string, { componentGlobalAAKeyPath: string }];
       return params.componentGlobalAAKeyPath === 'bad' ? { value: { error: 'bad key path' } } : { value: { result: `m.${params.componentGlobalAAKeyPath}@${args.keyPath || 'scene'}` }, timeTaken: 1 };
     }
+    case 'readRegistry':
+      return { values: { Auth: { token: 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig' }, Prefs: { lang: 'es' } }, timeTaken: 1 };
     case 'getResponsivenessTestingData':
       return { periods: [{ duration: 960, percent: 100, tickCount: 60 }], testingTotals: { percent: 99.5 }, timeTaken: 1 };
     default:
@@ -285,6 +291,13 @@ export function stubRce(world: FakeWorld): RceClientLike {
   return {
     listDevices: async () => devices,
     findDevice: async (ref: string | number) => find(ref),
+    listFirmwareVersions: async (deviceType?: string) => {
+      world.log(`rce firmware ${deviceType}`);
+      return [
+        { firmware_version_id: 'fw-15-1', device_type: deviceType ?? 'stb', display_name: '15.1.4' },
+        { firmware_version_id: 'fw-15-2-beta', device_type: deviceType ?? 'stb', display_name: '15.2.0 (next release)' },
+      ];
+    },
     listSnapshots: async (id: number) => [
       { id: 1126, name: 'dev-mode', created_at: '2026-01-01T00:00:00Z', ready: true, live: id === 400, base: false },
       { id: 1, name: 'base', created_at: '2025-01-01T00:00:00Z', ready: true, live: false, base: true },

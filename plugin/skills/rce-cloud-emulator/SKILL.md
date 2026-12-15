@@ -12,8 +12,8 @@ Configuration: `ROKU_RCE_TOKEN` (required, in the environment or `.env`, never p
 ## Steps
 
 1. `roku_rce_list_devices`: find the Cloud Device; check that `run` is null. If another client started a Run, ask the user before touching it.
-2. `roku_rce_status rceDevice=<id>`: pick a Snapshot if the user named one.
-3. `roku_rce_start rceDevice=<id> [snapshotId=<id>] maxRuntimeMinutes=<n>`: waits until the device takes input (about 35 to 50 s).
+2. `roku_rce_status rceDevice=<id>`: pick a Snapshot if the user named one. `firmwareVersions` lists the firmware RCE offers for the device type (for example a next-release build); each Snapshot shows its own `firmwareVersionId`.
+3. `roku_rce_start rceDevice=<id> [snapshotId=<id>] [firmwareVersionId=<id>] maxRuntimeMinutes=<n>`: waits until the device takes input (about 35 to 50 s).
 4. Work with the usual tools and `rceDevice=<id>`: capture the console, deploy, wait for the marker line, press keys, take screenshots.
 5. `roku_rce_stop rceDevice=<id>`, then `roku_rce_status` to confirm `status: "shutdown"`.
 
@@ -54,7 +54,8 @@ Interrupting `rokuctl rce.start` (Ctrl-C or `--timeout`) stops the Run it starte
 |---|---|---|
 | "already has a Run" | A Run is up (maybe another person's) | Check `roku_rce_status`; ask before stopping it |
 | "started and is billing, but it did not become ready" | The Run never took input | `roku_rce_status`, then `roku_rce_stop` if it is not needed |
-| UI queries fail with "the device refused ECP ... (403: ECP command not allowed in Limited mode.)" | Snapshot in Limited ECP mode | The user switches Settings > System > Advanced system settings > Control by mobile apps > Network access > Permissive, saves a new Snapshot and starts from it. Do not retry in a loop |
-| "Port 9000 did not answer through the Roku Cloud Emulator bridge" | No RTA in the channel, or RCE does not bridge 9000 (unverified) | Use a LAN device for live UI editing |
-| `roku_perfetto_*`, `roku_discover`, or `captureLive` refused | Not supported on RCE | Use a LAN device |
+| UI queries, `roku_perf_query`, `roku_app_state`, `roku_cert_check` with `launch` or `roku_deep_link` with `verifyPlaybackMs` fail with "the device refused ECP ... (403: ECP command not allowed in Limited mode.)" | Snapshot in Limited ECP mode | The user switches Settings > System > Advanced system settings > Control by mobile apps > Network access > Permissive, saves a new Snapshot and starts from it. Do not retry in a loop |
+| "Port 9000 did not answer through the Roku Cloud Emulator bridge" | RCE does not bridge port 9000, even with RTA in the channel | Use a LAN device for live UI editing |
+| `roku_perfetto_*`, `roku_discover`, `roku_rrm_capture` or `captureLive` refused | Not supported on RCE | Use a LAN device |
+| `roku_rce_start` with `firmwareVersionId` is refused | The id is not offered for this device type | Pick an id from `firmwareVersions` in `roku_rce_status`; `firmwareVersions: null` means RCE did not list them |
 | "needs ROKU_RCE_TOKEN" | Token not set | The user adds it to `.env`; never ask for it in chat |

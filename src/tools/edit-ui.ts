@@ -16,8 +16,8 @@ const RTA_SETUP_HINT =
 
 const RCE_PORT_9000 =
   'Port 9000 did not answer through the Roku Cloud Emulator bridge (RCE answered with a closed-port status). ' +
-  'Either the running channel does not include the RTA On-Device Component, or RCE does not bridge port 9000 ' +
-  '(RCE documents bridges for 8080, 8081, 8082, 8085, 8087, 9999 and 49152-65535). This path is unverified on RCE.';
+  'RCE does not bridge port 9000: it answered 502 even while the channel logged "[RTA][INFO] OnDeviceComponent init" ' +
+  '(RCE documents bridges for 8080, 8081, 8082, 8085, 8087, 9999 and 49152-65535). Use a LAN Roku device for runtime UI editing.';
 
 /** One error text for every edit-UI tool; RCE closed-port errors get their own explanation. */
 function rtaFailure(prefix: string, error: unknown): ToolResult {
@@ -29,7 +29,7 @@ function rtaFailure(prefix: string, error: unknown): ToolResult {
 
 const EDIT_UI_RULE =
   ' Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as "#id") or a key path like "#details.#list"; a name attribute is not addressable and returns OK while changing nothing. ' +
-  'Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.';
+  'Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device these tools fail: RCE does not bridge port 9000.';
 
 function summarizeResponse(json: RtaResponse): string {
   if (!json) return '(no response)';

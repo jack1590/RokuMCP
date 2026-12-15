@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.15.0] - 2026-12-15
+
+### Added
+- `roku_cert_check` (`rokuctl app.cert-check <rootDir>`, `roku.app.certCheck`): certification preflight for an app folder. Checks the manifest and source against Roku Static Analysis rules and reports each as pass, fail, warn or info with the requirement number and enforcement date: required attributes and the image files they name, `rsg_version=1.3` and `roAppMemoryMonitor` (blocking since 2026-10-01), `roHttpAgent.InitClientCertificates()` (blocking from 2027-04-01), Instant Resume, `supports_input_launch` and the `AppLaunchComplete` beacon. Runs Roku's `sca-cmd` when installed (`ROKU_SCA_CMD`, or on PATH). `launch: true` also exits and relaunches the app and times the launch from ECP lifecycle beacons, and says whether Instant Resume made it a resume.
+- `roku_deep_link` (`rokuctl device.deep-link`, `roku.device.deepLink`): deep-link `contentId` + `mediaType` via ECP launch or ECP input (into the running app), optionally polling the media player until the new content plays (`verifyPlaybackMs`); a video already playing before the link does not count.
+- `roku_app_state` (`rokuctl device.app-state`, `roku.device.appState`): ECP query/app-state (active, background, inactive), to check Instant Resume.
+- `roku_registry` (`rokuctl device.registry`, `roku.device.registry`): read the app registry through ECP query/registry (key sizes by default; with `showValues`, secret-named keys and sections redacted, and inside other values JWTs, Bearer tokens, secret-named JSON fields and query parameters; long numeric values kept as text), falling back to RTA when ECP refuses. `write` and `clear` change the dev channel's registry through RTA, flush it and read it back.
+- `roku_perf_query` (`rokuctl profile.query`, `roku.profile.query`): ECP developer queries parsed to JSON: `chanperf`, `texture-memory` (r2d2-bitmaps, largest bitmaps first), `frame-rate`, `object-counts`, and the `rendezvous` and `beacons` trackers (start, read, stop). Handles the Roku OS 16 response shapes (one `rographics` per graphics instance, nested object lists).
+- `roku_rrm_capture` (`rokuctl profile.rrm`): record a Roku Resource Monitor 4.2+ session in headless Data Collection Mode and return the path and size of the session JSON it saved (`ROKU_RRM_EXE` overrides the install path). Not available in `roku_run`: Resource Monitor records for minutes and cannot be stopped early. Not supported on Roku Cloud Emulator: Resource Monitor 4.2.18 headless takes only `--device-ip` (with a Cloud Device it exits "Invalid IP address: undefined").
+- `roku_rce_start` takes `firmwareVersionId`, and `roku_rce_status` lists the firmware versions RCE offers for the device type (and each Snapshot's firmware), so a next-release build can be tested early.
+- `roku_rrm_capture` and `roku_cert_check` send progress notifications while they run; cancelling `roku_cert_check` (or ending its `roku_run` script) stops `sca-cmd` and the launch timing.
+- CI (`.github/workflows/ci.yml`): tests on Linux and macOS (Node 22 and 24), the certification and perf tests on Windows (including `sca-cmd.bat` through `cmd.exe`), and a version-field check on every push. `scripts/version.mjs set|check` updates and checks the version in all 9 files that carry it.
+- Release workflow (`.github/workflows/release.yml`): pushing a `vX.Y.Z` tag publishes to npm with provenance (npm trusted publishing, no token), creates the GitHub release from the changelog, and publishes `server.json` to the MCP Registry. `server.json` is now committed.
+
+### Changed
+- Roku Cloud Emulator: the runtime UI editing tools now say RCE does not bridge port 9000. Tested with RTA running in the channel: RCE still answered 502. `roku_registry` read reports the RTA fallback's error along with the ECP one. On a Cloud Device, ECP registry reads answer "Device not keyed", so `roku_registry` works on LAN devices only.
+
+### Fixed
+- The bundled RTA component answered a registry delete with no sections twice (an error, then OK); it now stops after the error.
+
 ## [1.14.0] - 2026-12-14
 
 ### Added

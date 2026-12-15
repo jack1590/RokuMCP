@@ -341,6 +341,7 @@ sub processDeleteRegistrySectionsRequest(request as Object)
 			sections = registry.getSectionList()
 		else
 			sendBackError(request, "Delete request did not pass in any sections")
+			return
 		end if
 	end if
 

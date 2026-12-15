@@ -42,17 +42,25 @@ export async function listCloudDevices(): Promise<CloudDeviceSummary[]> {
   return (await rceCore().listDevices()).map(deviceSummary);
 }
 
-/** One Cloud Device: Run state, cost so far, auto-stop time and Snapshots. Free. */
+/** One Cloud Device: Run state, cost so far, auto-stop time, Snapshots and the firmware RCE offers for it. Free. */
 export async function cloudStatus(options: { rceDevice?: string } = {}) {
   const core = rceCore();
   const device = await core.findDevice(deviceRef(options.rceDevice));
-  const snapshots = (await core.listSnapshots(device.id)).map((s) => ({ id: s.id, name: s.name, createdAt: s.created_at, ready: s.ready, live: s.live, base: s.base }));
-  return { ...deviceSummary(device), snapshots };
+  const [snapshotList, firmwareList] = await Promise.all([
+    core.listSnapshots(device.id),
+    // The firmware list is a convenience: a failure must not hide the status.
+    core.listFirmwareVersions(device.device_type).catch(() => undefined),
+  ]);
+  const snapshots = snapshotList.map((s) => ({ id: s.id, name: s.name, createdAt: s.created_at, ready: s.ready, live: s.live, base: s.base, firmwareVersionId: s.firmware_version_id ?? null }));
+  const firmwareVersions = firmwareList?.map((f) => ({ id: f.firmware_version_id, name: f.display_name })) ?? null;
+  return { ...deviceSummary(device), snapshots, firmwareVersions };
 }
 
 export interface CloudStartOptions {
   rceDevice?: string;
   snapshotId?: number;
+  /** Firmware to boot (an id from cloudStatus firmwareVersions), e.g. the next-release build. Default: RCE's choice. */
+  firmwareVersionId?: string;
   /** RCE ends the Run on its own after this many minutes (default 60); the only automatic stop. */
   maxRuntimeMinutes?: number;
 }
@@ -70,7 +78,7 @@ export async function cloudStart(options: CloudStartOptions = {}) {
     );
   }
   const minutes = options.maxRuntimeMinutes ?? 60;
-  const shown = await core.start(device.id, { snapshotId: options.snapshotId, maxRuntime: minutes * 60 });
+  const shown = await core.start(device.id, { snapshotId: options.snapshotId, firmwareVersionId: options.firmwareVersionId, maxRuntime: minutes * 60 });
   const runId = shown.running_device?.id;
   try {
     const ready = await core.waitUntilReady(device.id, { timeoutMs: 240_000 });

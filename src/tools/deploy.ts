@@ -1,8 +1,8 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { DESTRUCTIVE, passwordParam, targetParams } from '../roku-config.js';
+import { DESTRUCTIVE, WRITES, passwordParam, targetParams } from '../roku-config.js';
 import * as sdk from '../sdk/index.js';
-import { fail, ok } from './result.js';
+import { fail, heartbeat, jsonify, ok } from './result.js';
 
 export function registerDeployTools(server: McpServer): void {
   server.registerTool(
@@ -68,6 +68,36 @@ export function registerDeployTools(server: McpServer): void {
         return ok(`Successfully deleted dev channel from ${label}`);
       } catch (error) {
         return fail('Delete dev channel failed', error);
+      }
+    }
+  );
+
+  server.registerTool(
+    'roku_cert_check',
+    {
+      title: 'Certification preflight',
+      annotations: WRITES, // launch: true restarts the app on the device
+      description:
+        "Check an app folder against Roku certification and Static Analysis rules before submitting: required manifest attributes and the image files they name, rsg_version=1.3 (blocks publishing since 2026-10-01; Roku also requires a minimum firmware of 15.1.0), roAppMemoryMonitor use (blocking since 2026-10-01), roHttpAgent.InitClientCertificates() (blocking from 2027-04-01), Instant Resume (sdk_instant_resume, required for large U.S. apps), supports_input_launch and the AppLaunchComplete beacon. " +
+        "Each finding is pass, fail, warn or info, with the requirement number and enforcement date. Also runs Roku's sca-cmd when found (ROKU_SCA_CMD, or sca-cmd on PATH; needs Java) and returns its output. With launch: true it also exits and relaunches the app on the device and times the launch from ECP lifecycle beacons, and says whether Instant Resume made it a resume. Roku's own report is authoritative.",
+      inputSchema: {
+        ...targetParams,
+        rootDir: z.string().describe('Absolute path of the app folder that holds the manifest (the folder you deploy)'),
+        staticAnalysis: z.boolean().optional().default(true).describe("Run Roku's sca-cmd when found (default true)"),
+        severity: z.enum(['info', 'warning', 'error']).optional().default('warning').describe('sca-cmd --severity (default warning)'),
+        launch: z.boolean().optional().default(false).describe('Also exit, relaunch and time the app on the device (needs a device; restarts the app)'),
+        appId: z.string().optional().default('dev').describe('launch: app id (default "dev")'),
+        launchTimeoutMs: z.number().int().min(5000).max(120000).optional().default(30000).describe('launch: how long to wait for the launch beacons (default 30000)'),
+      },
+    },
+    async (params, extra) => {
+      const stop = heartbeat(extra, 'Running certification checks');
+      try {
+        return ok(jsonify(await sdk.certCheck({ ...params, signal: extra.signal })));
+      } catch (error) {
+        return fail('Certification check failed', error);
+      } finally {
+        stop();
       }
     }
   );

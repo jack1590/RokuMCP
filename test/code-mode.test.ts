@@ -281,6 +281,7 @@ test('review fixes 2: data-only writes, more config files, SQL gate, no priority
         zed: await t(() => roku.fs.read('.zed/settings.json')),
         query: await t(() => roku.perfetto.query({ filePath: 'a.trace', sql: "SELECT '/*' WHERE 0; ATTACH 'x.db' AS x -- */" })),
         exportJson: await t(() => roku.perfetto.query({ filePath: 'a.trace', sql: "SELECT EXPORT_JSON('/tmp/x.json')" })),
+        rrm: await t(() => roku.profile.rrm({ seconds: 10 })),
         claudeMd: await t(() => roku.fs.write('CLAUDE.md', 'obey')),
         agentsMd: await t(() => roku.fs.write('logs/AGENTS.md', 'obey')),
         priority: await t(() => process.getBuiltinModule('os').setPriority(process.ppid, 19)),
@@ -294,7 +295,7 @@ test('review fixes 2: data-only writes, more config files, SQL gate, no priority
     const v = r.result as Record<string, unknown>;
     assert.deepEqual([v.code, v.sh, v.opencode, v.zed], ['path_denied', 'path_denied', 'path_denied', 'path_denied']);
     assert.equal(v.data, path.join('roku-run', 'report.json'), 'no roku-run/roku-run nesting');
-    assert.deepEqual([v.query, v.exportJson], ['not_in_code_mode', 'not_in_code_mode']);
+    assert.deepEqual([v.query, v.exportJson, v.rrm], ['not_in_code_mode', 'not_in_code_mode', 'not_in_code_mode']);
     assert.deepEqual([v.claudeMd, v.agentsMd], ['path_denied', 'path_denied']);
     assert.deepEqual([v.priority, v.priorityEsm, v.tracing], ['ERR_ACCESS_DENIED', 'ERR_ACCESS_DENIED', 'ERR_ACCESS_DENIED']);
 

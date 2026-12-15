@@ -13,6 +13,7 @@ description: Sideload a Roku channel, redeploy after a change, and read what the
 4. Wait for the line that proves the step worked: `roku_console_wait pattern="<regex>"` (add `predicate=jwtValid` to require an unexpired `Authorization: Bearer` token).
 5. Stop: `roku_console_capture_stop`. Read the matched line from the capture file; do not paste raw console output into chat.
 6. After a crash, connect and ask for the backtrace: `roku_console_connect`, then `roku_console_send command=bt` (each connect serves one read or send).
+7. Before submitting a build: `roku_cert_check rootDir=<absolute path>` lists the certification and Static Analysis rules it breaks, with requirement numbers and enforcement dates (it also runs Roku's `sca-cmd` when installed).
 
 ### In code mode (`roku_run`)
 

@@ -1,7 +1,7 @@
 {
   "name": "roku-mcp",
-  "description": "Roku device automation for Cursor on LAN dev devices and Roku Cloud Emulator (RCE) Cloud Devices: sideload deploy, ECP remote control, screenshots, debug console, runtime SceneGraph UI editing, Audio Guide speech capture (macOS), BrightScript and Perfetto profiling, and stream failure diagnosis.",
-  "version": "1.14.0",
+  "description": "Roku device automation for Cursor on LAN dev devices and Roku Cloud Emulator (RCE) Cloud Devices: sideload deploy, ECP remote control, screenshots, debug console, runtime SceneGraph UI editing, Audio Guide speech capture (macOS), certification preflight and deep-link checks, app registry, BrightScript, Perfetto and Resource Monitor profiling, and stream failure diagnosis.",
+  "version": "1.15.0",
   "author": {
     "name": "jack1590"
   },

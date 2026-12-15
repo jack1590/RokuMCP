@@ -1,7 +1,7 @@
 {
   "name": "roku-mcp",
-  "version": "1.14.0",
-  "description": "MCP server for Roku device automation on LAN devices and Roku Cloud Emulator (RCE): deploy, ECP control, screenshots, debug console, runtime UI editing, Audio Guide speech capture, BrightScript and Perfetto profiling, and stream diagnosis",
+  "version": "1.15.0",
+  "description": "MCP server for Roku device automation on LAN devices and Roku Cloud Emulator (RCE): deploy, ECP control, screenshots, debug console, runtime UI editing, Audio Guide speech capture, certification preflight and deep-link checks, app registry, BrightScript, Perfetto and Resource Monitor profiling, and stream diagnosis",
   "type": "module",
   "main": "dist/index.js",
   "module": "src/index.ts",
@@ -32,7 +32,10 @@
     "rce",
     "cloud-emulator",
     "accessibility",
-    "audio-guide"
+    "audio-guide",
+    "certification",
+    "deep-linking",
+    "performance"
   ],
   "mcpName": "io.github.jack1590/RokuMCP",
   "author": "jack1590",

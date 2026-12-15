@@ -3417,7 +3417,7 @@
       "content": [
         {
           "type": "text",
-          "text": "Get value failed: Port 9000 did not answer through the Roku Cloud Emulator bridge (RCE answered with a closed-port status). Either the running channel does not include the RTA On-Device Component, or RCE does not bridge port 9000 (RCE documents bridges for 8080, 8081, 8082, 8085, 8087, 9999 and 49152-65535). This path is unverified on RCE."
+          "text": "Get value failed: Port 9000 did not answer through the Roku Cloud Emulator bridge (RCE answered with a closed-port status). RCE does not bridge port 9000: it answered 502 even while the channel logged \"[RTA][INFO] OnDeviceComponent init\" (RCE documents bridges for 8080, 8081, 8082, 8085, 8087, 9999 and 49152-65535). Use a LAN Roku device for runtime UI editing."
         }
       ],
       "isError": true
@@ -3920,11 +3920,13 @@
       "content": [
         {
           "type": "text",
-          "text": "{\n  \"id\": 400,\n  \"name\": \"Parity_1\",\n  \"deviceType\": \"stb\",\n  \"status\": \"running\",\n  \"firmware\": \"15.1.4\",\n  \"lastSnapshot\": {\n    \"id\": 1126,\n    \"name\": \"dev-mode\"\n  },\n  \"run\": {\n    \"runId\": 9001,\n    \"status\": \"running\",\n    \"snapshotId\": 1126,\n    \"snapshotName\": \"dev-mode\",\n    \"createdAt\": \"<iso>\",\n    \"startedByThisServer\": false,\n    \"elapsedSeconds\": <n>,\n    \"billedMinutes\": <n>,\n    \"costUsd\": <n>,\n    \"hourlyUsd\": 0.2,\n    \"autoStopAt\": \"<iso>\"\n  },\n  \"snapshots\": [\n    {\n      \"id\": 1126,\n      \"name\": \"dev-mode\",\n      \"createdAt\": \"<iso>\",\n      \"ready\": true,\n      \"live\": true,\n      \"base\": false\n    },\n    {\n      \"id\": 1,\n      \"name\": \"base\",\n      \"createdAt\": \"<iso>\",\n      \"ready\": true,\n      \"live\": false,\n      \"base\": true\n    }\n  ]\n}"
+          "text": "{\n  \"id\": 400,\n  \"name\": \"Parity_1\",\n  \"deviceType\": \"stb\",\n  \"status\": \"running\",\n  \"firmware\": \"15.1.4\",\n  \"lastSnapshot\": {\n    \"id\": 1126,\n    \"name\": \"dev-mode\"\n  },\n  \"run\": {\n    \"runId\": 9001,\n    \"status\": \"running\",\n    \"snapshotId\": 1126,\n    \"snapshotName\": \"dev-mode\",\n    \"createdAt\": \"<iso>\",\n    \"startedByThisServer\": false,\n    \"elapsedSeconds\": <n>,\n    \"billedMinutes\": <n>,\n    \"costUsd\": <n>,\n    \"hourlyUsd\": 0.2,\n    \"autoStopAt\": \"<iso>\"\n  },\n  \"snapshots\": [\n    {\n      \"id\": 1126,\n      \"name\": \"dev-mode\",\n      \"createdAt\": \"<iso>\",\n      \"ready\": true,\n      \"live\": true,\n      \"base\": false,\n      \"firmwareVersionId\": null\n    },\n    {\n      \"id\": 1,\n      \"name\": \"base\",\n      \"createdAt\": \"<iso>\",\n      \"ready\": true,\n      \"live\": false,\n      \"base\": true,\n      \"firmwareVersionId\": null\n    }\n  ],\n  \"firmwareVersions\": [\n    {\n      \"id\": \"fw-15-1\",\n      \"name\": \"15.1.4\"\n    },\n    {\n      \"id\": \"fw-15-2-beta\",\n      \"name\": \"15.2.0 (next release)\"\n    }\n  ]\n}"
         }
       ]
     },
-    "calls": []
+    "calls": [
+      "rce firmware stb"
+    ]
   },
   {
     "name": "rce status by name",
@@ -3936,11 +3938,13 @@
       "content": [
         {
           "type": "text",
-          "text": "{\n  \"id\": 401,\n  \"name\": \"Parity_2\",\n  \"deviceType\": \"tv\",\n  \"status\": \"shutdown\",\n  \"firmware\": \"fw-1\",\n  \"lastSnapshot\": {\n    \"id\": 1128,\n    \"name\": null\n  },\n  \"run\": null,\n  \"snapshots\": [\n    {\n      \"id\": 1126,\n      \"name\": \"dev-mode\",\n      \"createdAt\": \"<iso>\",\n      \"ready\": true,\n      \"live\": false,\n      \"base\": false\n    },\n    {\n      \"id\": 1,\n      \"name\": \"base\",\n      \"createdAt\": \"<iso>\",\n      \"ready\": true,\n      \"live\": false,\n      \"base\": true\n    }\n  ]\n}"
+          "text": "{\n  \"id\": 401,\n  \"name\": \"Parity_2\",\n  \"deviceType\": \"tv\",\n  \"status\": \"shutdown\",\n  \"firmware\": \"fw-1\",\n  \"lastSnapshot\": {\n    \"id\": 1128,\n    \"name\": null\n  },\n  \"run\": null,\n  \"snapshots\": [\n    {\n      \"id\": 1126,\n      \"name\": \"dev-mode\",\n      \"createdAt\": \"<iso>\",\n      \"ready\": true,\n      \"live\": false,\n      \"base\": false,\n      \"firmwareVersionId\": null\n    },\n    {\n      \"id\": 1,\n      \"name\": \"base\",\n      \"createdAt\": \"<iso>\",\n      \"ready\": true,\n      \"live\": false,\n      \"base\": true,\n      \"firmwareVersionId\": null\n    }\n  ],\n  \"firmwareVersions\": [\n    {\n      \"id\": \"fw-15-1\",\n      \"name\": \"15.1.4\"\n    },\n    {\n      \"id\": \"fw-15-2-beta\",\n      \"name\": \"15.2.0 (next release)\"\n    }\n  ]\n}"
         }
       ]
     },
-    "calls": []
+    "calls": [
+      "rce firmware tv"
+    ]
   },
   {
     "name": "rce status from env",
@@ -3950,11 +3954,13 @@
       "content": [
         {
           "type": "text",
-          "text": "{\n  \"id\": 402,\n  \"name\": \"Parity_3\",\n  \"deviceType\": \"stb\",\n  \"status\": \"shutdown\",\n  \"firmware\": null,\n  \"lastSnapshot\": null,\n  \"run\": null,\n  \"snapshots\": [\n    {\n      \"id\": 1126,\n      \"name\": \"dev-mode\",\n      \"createdAt\": \"<iso>\",\n      \"ready\": true,\n      \"live\": false,\n      \"base\": false\n    },\n    {\n      \"id\": 1,\n      \"name\": \"base\",\n      \"createdAt\": \"<iso>\",\n      \"ready\": true,\n      \"live\": false,\n      \"base\": true\n    }\n  ]\n}"
+          "text": "{\n  \"id\": 402,\n  \"name\": \"Parity_3\",\n  \"deviceType\": \"stb\",\n  \"status\": \"shutdown\",\n  \"firmware\": null,\n  \"lastSnapshot\": null,\n  \"run\": null,\n  \"snapshots\": [\n    {\n      \"id\": 1126,\n      \"name\": \"dev-mode\",\n      \"createdAt\": \"<iso>\",\n      \"ready\": true,\n      \"live\": false,\n      \"base\": false,\n      \"firmwareVersionId\": null\n    },\n    {\n      \"id\": 1,\n      \"name\": \"base\",\n      \"createdAt\": \"<iso>\",\n      \"ready\": true,\n      \"live\": false,\n      \"base\": true,\n      \"firmwareVersionId\": null\n    }\n  ],\n  \"firmwareVersions\": [\n    {\n      \"id\": \"fw-15-1\",\n      \"name\": \"15.1.4\"\n    },\n    {\n      \"id\": \"fw-15-2-beta\",\n      \"name\": \"15.2.0 (next release)\"\n    }\n  ]\n}"
         }
       ]
     },
-    "calls": []
+    "calls": [
+      "rce firmware stb"
+    ]
   },
   {
     "name": "rce status without device",

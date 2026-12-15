@@ -44,6 +44,10 @@ export function registerRceTools(server: McpServer): void {
       inputSchema: {
         rceDevice: deviceParam,
         snapshotId: z.number().int().optional().describe("Snapshot to boot (see roku_rce_status). Defaults to the device's live Snapshot."),
+        firmwareVersionId: z
+          .string()
+          .optional()
+          .describe('Firmware to boot, by id from roku_rce_status firmwareVersions (for example a next-release build, to test an OS update before it ships). Defaults to the firmware RCE picks.'),
         maxRuntimeMinutes: z
           .number()
           .int()
@@ -90,7 +94,7 @@ export function registerRceTools(server: McpServer): void {
       title: 'RCE Cloud Device status',
       annotations: READ_ONLY,
       description:
-        'Show a Roku Cloud Emulator Cloud Device: Run state, cost so far, auto-stop time, whether this server started the Run, and its Snapshots. Free to call. ' +
+        'Show a Roku Cloud Emulator Cloud Device: Run state, cost so far, auto-stop time, whether this server started the Run, its Snapshots, and the firmware versions RCE offers for its device type (for roku_rce_start firmwareVersionId). Free to call. ' +
         RCE_BILLING,
       inputSchema: { rceDevice: deviceParam },
     },

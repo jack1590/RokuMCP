@@ -6,7 +6,6 @@ out/
 sampleApp/
 .mcpregistry_*
 .smithery/
-server.json
 roku-mcp-notebookml.md
 
 # Test-stream media segments are regenerable via test-streams/generate.sh.

@@ -5,7 +5,7 @@ import { RokuError } from './sdk/errors.js';
 /** The Core/Instance API surface roku-mcp uses; RceClient satisfies it, tests pass a stub. */
 export type RceClientLike = Pick<
   RceClient,
-  'listDevices' | 'findDevice' | 'listSnapshots' | 'start' | 'stop' | 'waitUntilReady' | 'waitUntilShutdown' | 'startedHere' | 'stopStartedRuns' | 'instance'
+  'listDevices' | 'findDevice' | 'listSnapshots' | 'listFirmwareVersions' | 'start' | 'stop' | 'waitUntilReady' | 'waitUntilShutdown' | 'startedHere' | 'stopStartedRuns' | 'instance'
 >;
 
 export const RCE_BILLING =

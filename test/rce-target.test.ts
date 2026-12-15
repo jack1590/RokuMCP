@@ -12,16 +12,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { RceClient, RceError } from 'roku-rce';
 import { pickTarget, pickPassword, resolveTarget, friendlyError } from '../src/roku-config.js';
 import { setRceClientFactory, type RceClientLike } from '../src/rce.js';
-import { registerDeployTools } from '../src/tools/deploy.js';
-import { registerEcpTools } from '../src/tools/ecp.js';
-import { registerScreenshotTools } from '../src/tools/screenshot.js';
-import { registerConsoleTools } from '../src/tools/console.js';
-import { registerConsoleCaptureTools } from '../src/tools/console-capture.js';
-import { registerBsprofTools } from '../src/tools/bsprof.js';
-import { registerPerfettoTools } from '../src/tools/perfetto.js';
-import { registerEditUiTools } from '../src/tools/edit-ui.js';
-import { registerStreamTools } from '../src/tools/stream.js';
-import { registerRceTools } from '../src/tools/rce.js';
+import { TOOL_GROUPS } from '../src/tools/index.js';
 
 const RCE_VARS = ['ROKU_RCE_DEVICE', 'ROKU_RCE_PASSWORD', 'ROKU_RCE_TOKEN', 'ROKU_DEVICE_HOST', 'ROKU_DEVICE_PASSWORD'];
 
@@ -118,10 +109,7 @@ test('friendlyError: RCE messages pass through; 404 and ECONNREFUSED are explain
 
 async function connectAll(): Promise<Client> {
   const server = new McpServer({ name: 'test', version: '0.0.0' });
-  for (const register of [
-    registerDeployTools, registerEcpTools, registerScreenshotTools, registerConsoleTools, registerConsoleCaptureTools,
-    registerBsprofTools, registerPerfettoTools, registerEditUiTools, registerStreamTools, registerRceTools,
-  ]) register(server);
+  for (const register of TOOL_GROUPS) register(server);
   const [a, b] = InMemoryTransport.createLinkedPair();
   await server.connect(a);
   const client = new Client({ name: 'test-client', version: '0.0.0' });
@@ -152,14 +140,14 @@ test('unsupported-on-RCE tools answer one clear error without touching RCE', asy
 test('every tool has a title and explicit read-only/destructive hints', async () => {
   const client = await connectAll();
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 54);
+  assert.equal(tools.length, 60);
   for (const t of tools) {
     assert.ok(t.title, `${t.name} has no title`);
     assert.equal(typeof t.annotations?.readOnlyHint, 'boolean', `${t.name} readOnlyHint`);
     assert.equal(typeof t.annotations?.destructiveHint, 'boolean', `${t.name} destructiveHint`);
   }
   const destructive = tools.filter((t) => t.annotations?.destructiveHint).map((t) => t.name).sort();
-  assert.deepEqual(destructive, ['roku_delete_dev_channel', 'roku_deploy', 'roku_diagnose_stream', 'roku_rce_start', 'roku_rce_stop', 'roku_remove_node']);
+  assert.deepEqual(destructive, ['roku_delete_dev_channel', 'roku_deploy', 'roku_diagnose_stream', 'roku_rce_start', 'roku_rce_stop', 'roku_registry', 'roku_remove_node']);
   assert.equal(tools.find((t) => t.name === 'roku_screenshot')!.annotations!.readOnlyHint, false);
   for (const name of ['roku_rce_start', 'roku_rce_stop', 'roku_rce_status', 'roku_rce_list_devices']) {
     assert.match(tools.find((t) => t.name === name)!.description!, /\$0\.20 per hour/);

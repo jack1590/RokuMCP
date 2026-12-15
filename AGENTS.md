@@ -16,10 +16,13 @@ Whatever name the user gave this MCP server in their client config (typically `r
 | Deploy | `roku_deploy`, `roku_delete_dev_channel`, `roku_launch` |
 | Remote control (ECP) | `roku_keypress`, `roku_keypress_sequence`, `roku_type_text` |
 | Audio Guide speech (macOS 26+, capture card) | `roku_listen` |
+| Certification & deep links | `roku_cert_check`, `roku_deep_link`, `roku_app_state` |
+| App registry | `roku_registry` |
 | Inspection | `roku_screenshot`, `roku_query_app_ui`, `roku_query_sg_nodes`, `roku_find_node`, `roku_get_focused_node`, `roku_query_media_player` |
 | Debug console (port 8085) | `roku_console_connect`, `roku_console_send`, `roku_console_read`, `roku_console_disconnect`, `roku_console_capture_start`, `roku_console_wait`, `roku_console_capture_stop`, `roku_console_capture_status` |
 | Runtime UI editing (RTA, port 9000) | `roku_edit_node`, `roku_set_node_visible`, `roku_move_node`, `roku_focus_node`, `roku_remove_node`, `roku_create_node`, `roku_get_value`, `roku_observe_field`, `roku_count_nodes`, `roku_get_focus_chain`, `roku_get_node_tree`, `roku_find_nodes_at_location`, `roku_read_component_m`, `roku_responsiveness` |
 | BrightScript profiler | `roku_bsprof_capture`, `analyze_bsprof`, `compare_bsprof`, `bsprof_info` |
+| Performance (ECP, Resource Monitor) | `roku_perf_query`, `roku_rrm_capture` |
 | Perfetto tracing (Roku OS 15.1+) | `roku_perfetto_enable`, `roku_perfetto_start`, `roku_perfetto_stop`, `analyze_perfetto`, `compare_perfetto`, `query_perfetto` |
 | Stream diagnosis | `roku_diagnose_stream` |
 | Roku Cloud Emulator (billed) | `roku_rce_list_devices`, `roku_rce_start`, `roku_rce_stop`, `roku_rce_status` |
@@ -62,16 +65,16 @@ Workflow:
 
 1. `roku_rce_list_devices` to find the Cloud Device and check that it has no Run.
 2. `roku_rce_status` to see its Snapshots, the Run state and the cost so far.
-3. `roku_rce_start rceDevice=<id> [snapshotId=<id>] [maxRuntimeMinutes=<n>]`. It waits until the device takes input and refuses a device that already has a Run.
+3. `roku_rce_start rceDevice=<id> [snapshotId=<id>] [firmwareVersionId=<id>] [maxRuntimeMinutes=<n>]`. It waits until the device takes input and refuses a device that already has a Run. `roku_rce_status` lists the firmware versions RCE offers (for example a next-release build to test an OS update early).
 4. The usual tools with `rceDevice=<id>` (or with `ROKU_RCE_DEVICE` set): `roku_deploy`, `roku_console_capture_start`, `roku_console_wait`, `roku_keypress`, `roku_screenshot`, and so on.
 5. `roku_rce_stop rceDevice=<id>`, then confirm `shutdown` with `roku_rce_status`.
 
 What to expect on a Cloud Device:
 
 - Device info, the active app, key presses, deploy, delete, screenshots and the console (through an RCE bridge to port 8085) work.
-- In the default "Limited" ECP mode, `roku_query_app_ui`, `roku_query_sg_nodes`, `roku_find_node`, `roku_get_focused_node` and `roku_query_media_player` fail with a 403. Tell the user the fix from the error: Settings > System > Advanced system settings > Control by mobile apps > Network access > Permissive, then save a new Snapshot and start from it.
-- The runtime UI editing tools try an RCE bridge to port 9000. This path is unverified; a closed-port error means the channel has no RTA or RCE does not bridge port 9000.
-- `roku_perfetto_enable`, `roku_perfetto_start`, `roku_discover` and `roku_diagnose_stream` with `captureLive` are not supported and say so.
+- In the default "Limited" ECP mode, `roku_query_app_ui`, `roku_query_sg_nodes`, `roku_find_node`, `roku_get_focused_node`, `roku_query_media_player`, `roku_perf_query`, `roku_app_state`, `roku_cert_check` with `launch=true` and `roku_deep_link` with `verifyPlaybackMs` fail with a 403. Tell the user the fix from the error: Settings > System > Advanced system settings > Control by mobile apps > Network access > Permissive, then save a new Snapshot and start from it.
+- The runtime UI editing tools and `roku_registry` do not work on a Cloud Device: RCE does not bridge port 9000 (RTA's port), even with RTA running, and ECP registry reads answer "Device not keyed". Use a LAN device for them.
+- `roku_perfetto_enable`, `roku_perfetto_start`, `roku_discover`, `roku_rrm_capture` and `roku_diagnose_stream` with `captureLive` are not supported and say so.
 - Never create or delete Cloud Devices; no tool does that.
 
 ## Code mode (`ROKU_MCP_MODE=code`)
@@ -88,7 +91,7 @@ return { focused: await roku.ui.focused(), found: (await roku.ui.find({ attr: 't
 - Pass `host` or `rceDevice` to `roku_run` to target every call; the usual environment and discovery apply otherwise.
 - A failed call throws an Error with `code` and `message`: catch it to recover, or let it end the run (`ok: false`). Stop Cloud Device Runs and console captures in `finally`.
 - `roku.rce.start` starts a billed Run ($0.20 per hour, never stopped when idle). Stop it in `finally`. If `roku_run` kills the script (timeout, memory, crash), the server stops the Runs that script started; a script that returns normally keeps its Run up.
-- Paths stay inside the server's working directory; secret files (`.env`, `mcp.json`, `bsconfig.json`, keys) are refused. Writes create data files only, under `roku-run/`. Writes create no Markdown or code. Deploy a build folder (no `files`, no `stagingDir`). `roku.perfetto.query` is not available (trace_processor runs SQL with the server's rights): use `roku.perfetto.analyze`, or `query_perfetto` in full mode.
+- Paths stay inside the server's working directory; secret files (`.env`, `mcp.json`, `bsconfig.json`, keys) are refused. Writes create data files only, under `roku-run/`. Writes create no Markdown or code. Deploy a build folder (no `files`, no `stagingDir`). `roku.perfetto.query` is not available (trace_processor runs SQL with the server's rights): use `roku.perfetto.analyze`, or `query_perfetto` in full mode. `roku.profile.rrm` is not available either (a Resource Monitor capture runs for minutes and cannot be stopped early): use `roku_rrm_capture` in full mode.
 - Console patterns in a script: no backreferences or lookarounds (they run in linear time).
 - Limits: 30 s by default (`timeoutMs` up to 300000), 100 KiB return value, 64 KiB logs. Return a summary, or write big results with `roku.fs.write` and return the path.
 - Take images with `roku_screenshot`; a script cannot return an image.
@@ -192,6 +195,15 @@ When asked to deploy a workspace:
 - `.bsprof` (BrightScript Profiler): deploy with `roku_deploy profile=true`, which adds `bsprof_enable=1` and `bsprof_data_dest=network` (plus `bsprof_enable_mem=1` and `bsprof_enable_lines=1`) to the zipped manifest; the manifest on disk is not changed. Then `roku_bsprof_capture seconds=<n>` streams the profile from port 8090 (`/bsprof/channel.bsprof-status`) on a LAN device or a Cloud Device, presses Home after that time so the device ends the stream, and returns the capture plus a summary. `seconds` is required (at most 600). The channel exits, so run `roku_launch appId=dev` before testing further. The device buffers the profile from channel start, so the file covers what ran before the capture began. A stream cut before the channel exits (`exitChannel=false`) has duration 0. `analyze_bsprof` supports modes `memory|cpu|full|summary`; pair with `compare_bsprof` for regression detection.
 - Perfetto needs Roku OS 15.1+ on a LAN device (it is not supported on Roku Cloud Emulator). Order is strict: `roku_perfetto_enable` → relaunch channel → `roku_perfetto_start` → interact with the app → `roku_perfetto_stop` → `analyze_perfetto` (modes `summary|frame-drops|key-events|observers|rendezvous|set-fields|threads`). `.trace` files also open in [ui.perfetto.dev](https://ui.perfetto.dev).
 - Use `query_perfetto` for custom PerfettoSQL when the canned modes don't answer the question.
+
+## Certification preflight, deep links and registry
+
+- `roku_cert_check rootDir=<app folder>` checks the manifest and source against Roku Static Analysis rules: required attributes and their image files, `rsg_version=1.3` and `roAppMemoryMonitor` (both blocking since 2026-10-01), `roHttpAgent.InitClientCertificates()` (blocking from 2027-04-01), Instant Resume, `supports_input_launch` and the `AppLaunchComplete` beacon. It runs Roku's `sca-cmd` too when it is installed (`ROKU_SCA_CMD`, or on PATH). Roku's own report is authoritative; quote findings with their requirement number and date.
+- `launch=true` exits and relaunches the app on the device and times the launch from ECP lifecycle beacons. It interrupts whatever the app is doing: ask first if someone may be using the device. `stateAfterExit: "background"` means Instant Resume made it a resume; redeploy with `roku_deploy` for a cold start.
+- `roku_deep_link contentId=<id> mediaType=<type> [via=input] [verifyPlaybackMs=8000]` sends the deep link the way certification does and reports whether playback reached `play`. For a series or season link, check the screen with `roku_screenshot` instead: it should land on a details page, not play.
+- `roku_app_state` tells active, background (suspended) or inactive: use it after `roku_launch restart=true` to know whether the next launch is a resume.
+- `roku_registry` read returns key sizes only. With `showValues=true`, tokens and secret-named keys still come back redacted; never try to recover them, and never paste registry values into chat. `write` and `clear` change the dev channel's stored data through RTA (`roku_deploy rta=true`): ask before clearing, since it can sign the app out.
+- `roku_perf_query kind=chanperf|texture-memory|frame-rate|object-counts|rendezvous|beacons` reads ECP developer queries; `rendezvous` and `beacons` need `action=start`, then `read` (repeat), then `stop`. `roku_rrm_capture seconds=<n>` records a Roku Resource Monitor session (needs Resource Monitor installed; the call lasts up to `seconds` + 150 s).
 
 ## Test generation
 

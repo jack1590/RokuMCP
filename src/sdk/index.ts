@@ -18,10 +18,14 @@ import * as perfetto from './perfetto.js';
 import * as stream from './stream.js';
 import * as rce from './rce.js';
 import * as speech from './speech.js';
+import * as perf from './perf.js';
+import * as cert from './cert.js';
 
 export { RokuError } from './errors.js';
 export type { TargetParams } from '../roku-config.js';
-export { discover, deviceInfo, activeApp, mediaPlayer, launch, sleep } from './device.js';
+export { discover, deviceInfo, activeApp, mediaPlayer, launch, deepLink, sleep } from './device.js';
+export { perfQuery, appState, registry, rrmCapture } from './perf.js';
+export { certCheck } from './cert.js';
 export { keypress, keySequence, typeText } from './input.js';
 export { listen } from './speech.js';
 export { NO_DEV_CHANNEL, appUi, sgNodes, findNode, focusedNode } from './ui.js';
@@ -62,11 +66,14 @@ export function createRoku(defaults: TargetParams = {}) {
       activeApp: b(device.activeApp),
       mediaPlayer: b(device.mediaPlayer),
       launch: b(device.launch),
+      deepLink: b(device.deepLink),
+      appState: b(perf.appState),
+      registry: b(perf.registry),
       sleep: device.sleep,
     },
     input: { keypress: b(input.keypress), keySequence: b(input.keySequence), typeText: b(input.typeText), listen: b(speech.listen) },
     ui: { appUi: b(ui.appUi), sgNodes: b(ui.sgNodes), findNode: b(ui.findNode), focusedNode: b(ui.focusedNode), screenshot: b(shots.screenshot) },
-    app: { deploy: b(deployment.deploy), deleteDevChannel: b(deployment.deleteDevChannel) },
+    app: { deploy: b(deployment.deploy), deleteDevChannel: b(deployment.deleteDevChannel), certCheck: b(cert.certCheck) },
     console: {
       connect: b(consoleApi.consoleConnect),
       read: consoleApi.consoleRead,
@@ -93,7 +100,7 @@ export function createRoku(defaults: TargetParams = {}) {
       componentM: b(rtaApi.componentM),
       responsiveness: b(rtaApi.responsiveness),
     },
-    profiler: { analyze: profiler.analyzeProfile, compare: profiler.compareProfiles, info: profiler.readHeaderInfo, capture: b(profiler.captureProfile) },
+    profiler: { analyze: profiler.analyzeProfile, compare: profiler.compareProfiles, info: profiler.readHeaderInfo, capture: b(profiler.captureProfile), query: b(perf.perfQuery), rrm: b(perf.rrmCapture) },
     perfetto: {
       enable: b(perfetto.perfettoEnable),
       start: b(perfetto.perfettoStart),

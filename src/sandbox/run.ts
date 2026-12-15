@@ -79,6 +79,9 @@ const BY_CALL = new Map<string, Command>(COMMANDS.map((c) => {
  * text filter closes that reliably.
  */
 const NOT_IN_CODE_MODE: Record<string, string> = {
+  // Resource Monitor runs headless for at least about 2 minutes and cannot be stopped early.
+  'profile.rrm':
+    'roku.profile.rrm is not available in roku_run: Resource Monitor records for minutes and a killed script could not stop it. Use the roku_rrm_capture tool or rokuctl profile.rrm.',
   'perfetto.query':
     'roku.perfetto.query is not available in roku_run: trace_processor runs SQL with the server\'s rights. Use roku.perfetto.analyze, or the query_perfetto tool in full mode.',
 };
@@ -123,7 +126,7 @@ function childEnv(): NodeJS.ProcessEnv {
 }
 
 /** Calls that only wait (device, console, observer, Cloud Device start/stop): they use the wait lane. */
-const WAIT_CALLS = new Set(['device.sleep', 'console.wait', 'console.capture', 'console.captureStart', 'rta.observe', 'rce.start', 'rce.stop', 'profile.capture', 'input.listen']);
+const WAIT_CALLS = new Set(['device.sleep', 'console.wait', 'console.capture', 'console.captureStart', 'rta.observe', 'rce.start', 'rce.stop', 'profile.capture', 'input.listen', 'app.certCheck']);
 
 interface Lane {
   max: number;
@@ -290,7 +293,7 @@ class Dispatcher {
       input.analyzeMaxBytes = RUN_LIMITS.maxSummaryBytes;
     }
     // A killed script must not leave the server pressing keys and recording.
-    if (command.name === 'input.listen') input.signal = this.ended.signal;
+    if (command.name === 'input.listen' || command.name === 'app.cert-check') input.signal = this.ended.signal;
     if (command.name === 'rce.start') return toPlain(await this.trackStart(command, input)).data;
     return toPlain(await command.run(input)).data;
   }

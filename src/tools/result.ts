@@ -15,3 +15,22 @@ export function errorText(prefix: string, error: unknown, options: { notFound?: 
 }
 
 export const fail = (prefix: string, error: unknown, options?: { notFound?: string }): ToolResult => failure(errorText(prefix, error, options));
+
+/** What a tool handler gets as `extra`, as far as progress needs it. */
+interface ProgressExtra {
+  _meta?: { progressToken?: string | number };
+  sendNotification: (notification: { method: 'notifications/progress'; params: { progressToken: string | number; progress: number; total?: number; message?: string } }) => Promise<void>;
+}
+
+/** Sends a progress notification every `everyMs` while a long call runs, when the client asked for progress. Returns the stop function. */
+export function heartbeat(extra: ProgressExtra, message: string, totalSec?: number, everyMs = 10_000): () => void {
+  const token = extra._meta?.progressToken;
+  if (token === undefined) return () => {};
+  const start = Date.now();
+  const timer = setInterval(() => {
+    const progress = Math.round((Date.now() - start) / 1000);
+    void extra.sendNotification({ method: 'notifications/progress', params: { progressToken: token, progress, total: totalSec, message: `${message} (${progress} s)` } }).catch(() => {});
+  }, everyMs);
+  timer.unref();
+  return () => clearInterval(timer);
+}

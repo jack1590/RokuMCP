@@ -10,6 +10,7 @@ import { registerPerfettoTools } from './perfetto.js';
 import { registerEditUiTools } from './edit-ui.js';
 import { registerStreamTools } from './stream.js';
 import { registerRceTools } from './rce.js';
+import { registerPerfTools } from './perf.js';
 
 /** Every tool group, in registration order (the order tools/list reports). */
 export const TOOL_GROUPS: Array<(server: McpServer) => void> = [
@@ -19,6 +20,7 @@ export const TOOL_GROUPS: Array<(server: McpServer) => void> = [
   registerConsoleTools,
   registerConsoleCaptureTools,
   registerBsprofTools,
+  registerPerfTools,
   registerPerfettoTools,
   registerEditUiTools,
   registerStreamTools,

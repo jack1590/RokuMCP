@@ -1,6 +1,6 @@
 # roku-mcp
 
-A [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server for Roku device automation. Exposes tools for app deployment, ECP remote control, screenshot capture, SceneGraph node inspection, BrightScript debug console access, Audio Guide speech capture (macOS), profiling, and stream diagnosis. It drives Roku devices on your local network and, since 1.9.0, [Roku Cloud Emulator (RCE)](#roku-cloud-emulator-rce) Cloud Devices.
+A [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server for Roku device automation. Exposes tools for app deployment, ECP remote control, screenshot capture, SceneGraph node inspection, BrightScript debug console access, Audio Guide speech capture (macOS), certification preflight, deep-link and registry tools, ECP performance queries, profiling, and stream diagnosis. It drives Roku devices on your local network and, since 1.9.0, [Roku Cloud Emulator (RCE)](#roku-cloud-emulator-rce) Cloud Devices.
 
 ## Install
 
@@ -215,7 +215,7 @@ The agent will `roku_query_app_ui` to locate the node, grab the `uiElementId`, c
 
 ## Code mode
 
-Full mode (the default) exposes 47 tools, and each step of a flow (press, wait, check) is one tool call. Code mode exposes three tools and lets the agent write the whole flow as one short script:
+Full mode (the default) exposes 60 tools, and each step of a flow (press, wait, check) is one tool call. Code mode exposes three tools and lets the agent write the whole flow as one short script:
 
 | Tool | Purpose |
 |---|---|
@@ -243,6 +243,8 @@ The script runs in a separate Node.js process started with the [permission model
 - **Files:** `roku.fs.read(path)` and `roku.fs.list(path)` read inside the server's working directory. `roku.fs.write(path, text)` creates data files only (`.json`, `.txt`, `.log`, `.csv`, `.xml`, `.png`, `.trace`, ...; no code, no Markdown such as `CLAUDE.md`) and only inside `roku-run/`, never under a tool config name such as `package.json`, `project.json` or `.prettierrc.json`. `roku-run/` gets a `.gitignore` of `*`, so its files stay out of git. Console captures, screenshots and traces given a folder go there too. Paths that leave the working directory, follow a symlink out of it, or name secret files are refused: `.env*`, `*.env`, `.npmrc`, `.git-credentials`, `mcp.json`, `opencode.json`, `bsconfig*.json`, `rokudeploy*.json`, key files, and folders such as `.git`, `.ssh`, `.vscode`, `.cursor` and `.claude`.
 - **Deploy:** `rootDir` must hold no secret file and no symlink. `files` and `stagingDir` cannot be set from a script.
 - **Perfetto SQL:** `roku.perfetto.query` is not available in a script, because `trace_processor` runs SQL with the server's rights (its SQLite can attach any database and overwrite files). Use `roku.perfetto.analyze`, or `query_perfetto` in full mode.
+- **Resource Monitor:** `roku.profile.rrm` is not available in a script: a capture runs for minutes and cannot be stopped early. Use `roku_rrm_capture` in full mode.
+- **Registry:** `roku.device.registry` with `write` or `clear` changes the dev channel's stored data, and clearing can sign the app out.
 - **Console patterns:** a script's `console.wait` and `console.capture` patterns run in V8's linear-time regex engine, so no backreferences or lookarounds; a pattern cannot stall the server.
 - **Limits:** 30 s by default (`timeoutMs`, at most 300 s), a 128 MB JavaScript heap, a 100 KiB return value, 64 KiB of logs, 1 MiB of arguments per call, at most 2 calls running at once across all runs (the rest queue and are dropped when their run ends; a call holds its slot until it finishes, at most 60 s, even if its script returned; waits such as `device.sleep`, `console.wait`, `rta.observe` and Cloud Device start and stop have their own limits, 8 at once per run and 64 across runs, with timeouts capped at 300 s and key delays at 10 s), and 5,000 calls per run. `stream.diagnose` from a script reads session files and manifests of at most 5 MiB, with a 15 s wall-clock fetch timeout. `profile.capture` from a script stops at 256 MiB and summarizes the file only up to 16 MiB.
 - **Billing:** `roku.rce.start` in a script starts a billed Cloud Device Run ($0.20 per hour, never stopped when idle). Stop it in `finally`. When `roku_run` kills a script (timeout, memory limit, crash), its `finally` never runs, so the server stops the Run each of that script's starts created, identified by its Run id, and only while it is still the device's current Run. A start still in progress is stopped as soon as it returns (up to about 5 minutes while the device boots), and the error message says so. Not covered: a start request that failed on the network while RCE created the Run anyway. roku-rce stops such a Run only if it appears within 5 s of the failed start; otherwise it bills until its max runtime, so check `roku_rce_status` after a failed start. A script that returns normally keeps its Run up on purpose. The server also stops the Runs it started when it shuts down.
@@ -301,6 +303,8 @@ rokuctl code.run ./watch.js
 | `ROKU_MCP_ENV_FILE` | none | Absolute path to an extra `.env` file to load (see below) |
 | `ROKU_MCP_MODE` | none | `code` for [code mode](#code-mode); anything else, or unset, is the full tool set |
 | `ROKU_AUDIO_DEVICE` | none | Audio input `roku_listen` records (name or index). Unset: the first capture card found by name. The only way to choose a microphone |
+| `ROKU_SCA_CMD` | none | Path of Roku's Static Analysis CLI (`bin/sca-cmd` from sca-cmd.zip) for `roku_cert_check`. Unset: `sca-cmd` on PATH |
+| `ROKU_RRM_EXE` | none | Path of the Roku Resource Monitor executable for `roku_rrm_capture`. Unset: the standard install location |
 
 Device-facing tools accept a `host` parameter and an `rceDevice` parameter, which override the environment variables. `roku_deploy`, `roku_delete_dev_channel`, `roku_screenshot` and `roku_diagnose_stream` (for `captureLive`) also accept `password`. The target is chosen in this order: the `host` parameter, then the `rceDevice` parameter, then `ROKU_RCE_DEVICE`, then `ROKU_DEVICE_HOST` (or its aliases, including values from `.env`), then SSDP discovery.
 
@@ -384,11 +388,11 @@ RCE Cloud Devices start with "Control by mobile apps" set to **Limited**, and in
 
 | Status | Tools |
 |---|---|
-| Works (verified on RCE firmware 16.0.4) | `roku_rce_*`, `roku_query_device_info`, `roku_query_active_app`, `roku_keypress`, `roku_deploy`, `roku_delete_dev_channel`, `roku_screenshot`, `roku_console_capture_start`, `roku_console_wait`, `roku_console_capture_stop`, `roku_console_capture_status` |
+| Works (verified on RCE firmware 16.0.4) | `roku_rce_*`, `roku_query_device_info`, `roku_query_active_app`, `roku_keypress`, `roku_deploy`, `roku_delete_dev_channel`, `roku_screenshot`, `roku_console_capture_start`, `roku_console_wait`, `roku_console_capture_stop`, `roku_console_capture_status`; also on 16.1.4: `roku_rce_start` with `firmwareVersionId`, `roku_deep_link` (via launch and via input, also in Limited mode); with the Permissive setting: `roku_perf_query`, `roku_app_state`, `roku_cert_check` with `launch: true`, `roku_deep_link` with `verifyPlaybackMs` (playback reached `play`, and a stream already playing was not counted) |
 | Works through the same paths, not separately verified | `roku_keypress_sequence`, `roku_type_text`, `roku_launch`, `roku_console_connect`, `roku_console_read`, `roku_console_send`, `roku_console_disconnect` |
-| Needs the Permissive setting (403 in Limited mode; the error explains the fix) | `roku_query_app_ui`, `roku_query_sg_nodes`, `roku_find_node`, `roku_get_focused_node`, `roku_query_media_player` |
-| Unverified | The runtime UI editing tools (`roku_edit_node`, `roku_set_node_visible`, `roku_move_node`, `roku_focus_node`, `roku_remove_node`, `roku_create_node`, `roku_get_value`, `roku_observe_field`). They try an RCE bridge to port 9000. Without RTA in the channel, RCE answered 502 and the tools report that port 9000 is closed. Whether RCE bridges port 9000 when RTA is present has not been tested. |
-| Not supported (the tool returns an error naming the alternative) | `roku_perfetto_enable`, `roku_perfetto_start` (roku-perfetto needs direct access to the device), `roku_discover` (LAN only; use `roku_rce_list_devices`), `roku_diagnose_stream` with `captureLive`, `roku_listen` (records a device next to the Mac) |
+| Needs the Permissive setting (403 in Limited mode; the error explains the fix) | `roku_query_app_ui`, `roku_query_sg_nodes`, `roku_find_node`, `roku_get_focused_node`, `roku_query_media_player`, `roku_perf_query`, `roku_app_state`, `roku_cert_check` with `launch: true`, `roku_deep_link` with `verifyPlaybackMs` (it still sends the link and says the player could not be read) |
+| Does not work (RCE does not bridge port 9000) | The runtime UI editing tools (`roku_edit_node`, `roku_set_node_visible`, `roku_move_node`, `roku_focus_node`, `roku_remove_node`, `roku_create_node`, `roku_get_value`, `roku_observe_field`, and the other RTA tools), `roku_registry` (write and clear use RTA; ECP read answers "Device not keyed" even with the Permissive setting, because Cloud Devices are not keyed, and the RTA fallback needs port 9000). With RTA running in the channel (the console logged `[RTA][INFO] OnDeviceComponent init`), RCE still answered 502 for port 9000. |
+| Not supported (the tool returns an error naming the alternative) | `roku_perfetto_enable`, `roku_perfetto_start` (roku-perfetto needs direct access to the device), `roku_discover` (LAN only; use `roku_rce_list_devices`), `roku_rrm_capture` (Resource Monitor 4.2.18 records only a LAN device IP), `roku_diagnose_stream` with `captureLive`, `roku_listen` (records a device next to the Mac) |
 
 Tools that only read local files (`analyze_*`, `compare_*`, `query_perfetto`, `bsprof_info`, `roku_perfetto_stop`, `roku_sleep`, and `roku_diagnose_stream` without `captureLive`) do not depend on the device.
 
@@ -400,6 +404,7 @@ Tools that only read local files (`analyze_*`, `compare_*`, `query_perfetto`, `b
 |---|---|
 | `roku_deploy` | Sideload a Roku app; replaces the installed dev channel and cold-starts it. Stages in a temp folder (`stagingDir` overrides) so a project `bsconfig.json` can't make it wipe `rootDir`. `profile: true` enables the BrightScript Profiler in the zipped manifest |
 | `roku_delete_dev_channel` | Delete the currently sideloaded developer channel |
+| `roku_cert_check` | Certification preflight for an app folder (see [Certification preflight](#certification-preflight)) |
 
 ### Discovery
 
@@ -414,9 +419,9 @@ Every RCE tool other than the list and status tools affects billing: a Run costs
 | Tool | Description |
 |---|---|
 | `roku_rce_list_devices` | List the Cloud Devices of the account, with status and any current Run |
-| `roku_rce_start` | Start a Run (billed) and wait until it takes input; refuses a device that already has a Run |
+| `roku_rce_start` | Start a Run (billed) and wait until it takes input; refuses a device that already has a Run. `firmwareVersionId` boots a chosen firmware, such as a next-release build |
 | `roku_rce_stop` | Stop the current Run and wait for shutdown |
-| `roku_rce_status` | Run state, cost so far, auto-stop time, whether this server started the Run, and Snapshots |
+| `roku_rce_status` | Run state, cost so far, auto-stop time, whether this server started the Run, Snapshots, and the firmware versions RCE offers |
 
 ### ECP (External Control Protocol)
 
@@ -427,6 +432,9 @@ Every RCE tool other than the list and status tools affects billing: a Run costs
 | `roku_type_text` | Type a text string into the focused field (e.g. email, password, search). The result reports only the character count |
 | `roku_listen` | Hear what Audio Guide says: press keys while recording the HDMI audio, get the transcript and the text spoken after each key (see [Audio Guide speech](#audio-guide-speech)) |
 | `roku_launch` | Launch or deep-link into a channel (`restart: true` exits it first) |
+| `roku_deep_link` | Deep-link `contentId` + `mediaType` via ECP launch or ECP input (into the running app), optionally checking that playback reaches `play` within `verifyPlaybackMs` |
+| `roku_app_state` | App state (Roku OS 13+): active, background (suspended by Instant Resume) or inactive |
+| `roku_registry` | Read the app registry (key sizes by default; values with secrets redacted on request), or write and clear dev-channel sections through RTA |
 | `roku_query_device_info` | Get device model, firmware, serial number, network info |
 | `roku_query_active_app` | Get the currently running app |
 | `roku_query_media_player` | Get media player state (play/pause/buffer/stop), position, and duration |
@@ -561,6 +569,25 @@ Analyze `.bsprof` files generated by Roku devices. These tools use [bsprof-cli](
 
 To capture a `.bsprof` file, deploy with `roku_deploy profile=true` (it adds `bsprof_enable=1`, `bsprof_data_dest=network`, `bsprof_enable_mem=1` and `bsprof_enable_lines=1` to the zipped manifest; the manifest on disk is not changed), use the app, then run `roku_bsprof_capture`. It streams the profile from port 8090 (`/bsprof/channel.bsprof-status`) through [roku-perf](https://www.npmjs.com/package/roku-perf) on a LAN device or a Cloud Device. The device ends the stream when the channel exits, so the tool presses Home after `seconds` (required, at most 600); run `roku_launch appId=dev` afterwards to keep testing. A stream cut earlier (`exitChannel=false`) has duration 0. The device buffers the profile from channel start, so the capture also covers what ran before it began. roku-perf needs Node.js 22 or later.
 
+### Performance queries
+
+| Tool | Description |
+|---|---|
+| `roku_perf_query` | ECP developer queries parsed to JSON: `chanperf` (CPU and memory; raw /proc stat since Roku OS 15.2), `texture-memory` (r2d2-bitmaps: texture memory and the largest bitmaps), `frame-rate`, `object-counts`, and the `rendezvous` and `beacons` (app lifecycle) trackers with `action` start, read and stop |
+| `roku_rrm_capture` | Record a [Roku Resource Monitor](https://developer.roku.com/dev/docs/rrm-data-collection-mode) 4.2+ session headless (memory, graphics memory, CPU, nodes, fps, registry use, rendezvous, object bytes) and return the path and size of the session JSON it saved. Needs Resource Monitor installed; not available in code mode. It saves on a timer (first after about 2 minutes, then every 60 s), so the call lasts up to `seconds` + 150 s |
+
+### Certification preflight
+
+`roku_cert_check` (`rokuctl app.cert-check <rootDir>`, `roku.app.certCheck` in code mode) checks an app folder before you submit it. It reads the manifest and the BrightScript/XML source and reports each rule as pass, fail, warn or info, with the certification requirement number and the date Static Analysis starts blocking publishing:
+
+- required manifest attributes, and the icon and splash files they name
+- `rsg_version=1.3` (blocking since 2026-10-01; Roku also requires a minimum firmware of 15.1.0)
+- `roAppMemoryMonitor` use (blocking since 2026-10-01)
+- `roHttpAgent.InitClientCertificates()` (deprecated; blocking from 2027-04-01)
+- Instant Resume (`sdk_instant_resume=1`, required from 2026-10-01 for large U.S. apps), `supports_input_launch=1` and the `AppLaunchComplete` beacon
+
+When Roku's Static Analysis CLI is installed (`ROKU_SCA_CMD`, or `sca-cmd` on PATH; it needs Java), the tool runs it on the folder and returns its output. With `launch: true` it also exits and relaunches the app on the device and times the launch from ECP lifecycle beacons; `stateAfterExit: "background"` means Instant Resume turned it into a resume. Roku's own report is authoritative.
+
 ### Perfetto Tracing
 
 Record, analyze, and compare Perfetto traces from Roku devices. Requires **Roku OS 15.1+**. These tools use [roku-perfetto](https://www.npmjs.com/package/roku-perfetto) for ECP control, WebSocket recording, and PerfettoSQL analysis.
@@ -594,6 +621,7 @@ HAR exports from an HTTP proxy such as [roxy](https://github.com/oscarsanchez/ro
 - A Roku device with [Developer Mode](https://developer.roku.com/docs/developer-program/getting-started/developer-setup.md) enabled on the same network, or a Roku Cloud Emulator account (`ROKU_RCE_TOKEN`) with a Cloud Device
 - For screenshots and deploy: a sideloaded dev channel must be running
 - For `roku_listen`: macOS 26+, the Xcode command line tools and a USB HDMI capture card (see [Audio Guide speech](#audio-guide-speech))
+- For `roku_rrm_capture`: Roku Resource Monitor 4.2+. For the Static Analysis part of `roku_cert_check`: Roku's `sca-cmd` and Java (optional)
 
 ## Privacy
 
@@ -604,7 +632,7 @@ The server runs on your machine and has no telemetry or analytics. It sends data
 - stream URLs that you pass to `roku_diagnose_stream`, to fetch the manifest;
 - the npm registry, when `npx` downloads the server.
 
-Device passwords and the Cloud Emulator token are read from the plugin settings, tool parameters or your environment, are used only for those requests, and are never written to tool output or log files. Screenshots, console captures and traces are saved to local files that you choose. `roku_listen` records the audio input it names in its result, transcribes it on the Mac and deletes the recording unless you pass `file`. With a microphone, that includes anything said in the room. Nothing is collected or retained by the author.
+Device passwords and the Cloud Emulator token are read from the plugin settings, tool parameters or your environment, are used only for those requests, and are never written to tool output or log files. Screenshots, console captures and traces are saved to local files that you choose. `roku_listen` records the audio input it names in its result, transcribes it on the Mac and deletes the recording unless you pass `file`. With a microphone, that includes anything said in the room. `roku_registry` returns key sizes unless you ask for values, and even then redacts tokens and secret-named keys. `roku_cert_check` and `roku_rrm_capture` run Roku's own tools (`sca-cmd`, Resource Monitor) on this machine. Nothing is collected or retained by the author.
 
 ## License
 

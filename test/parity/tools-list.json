@@ -93,6 +93,71 @@
     }
   },
   {
+    "name": "roku_cert_check",
+    "title": "Certification preflight",
+    "description": "Check an app folder against Roku certification and Static Analysis rules before submitting: required manifest attributes and the image files they name, rsg_version=1.3 (blocks publishing since 2026-10-01; Roku also requires a minimum firmware of 15.1.0), roAppMemoryMonitor use (blocking since 2026-10-01), roHttpAgent.InitClientCertificates() (blocking from 2027-04-01), Instant Resume (sdk_instant_resume, required for large U.S. apps), supports_input_launch and the AppLaunchComplete beacon. Each finding is pass, fail, warn or info, with the requirement number and enforcement date. Also runs Roku's sca-cmd when found (ROKU_SCA_CMD, or sca-cmd on PATH; needs Java) and returns its output. With launch: true it also exits and relaunches the app on the device and times the launch from ECP lifecycle beacons, and says whether Instant Resume made it a resume. Roku's own report is authoritative.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "IP address or hostname of a Roku device on the LAN. Takes precedence over rceDevice and ROKU_RCE_DEVICE.",
+          "type": "string"
+        },
+        "rceDevice": {
+          "description": "Roku Cloud Emulator Cloud Device id or exact name (defaults to ROKU_RCE_DEVICE). The device must have a running Run (see roku_rce_start).",
+          "type": "string"
+        },
+        "rootDir": {
+          "type": "string",
+          "description": "Absolute path of the app folder that holds the manifest (the folder you deploy)"
+        },
+        "staticAnalysis": {
+          "default": true,
+          "description": "Run Roku's sca-cmd when found (default true)",
+          "type": "boolean"
+        },
+        "severity": {
+          "default": "warning",
+          "description": "sca-cmd --severity (default warning)",
+          "type": "string",
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ]
+        },
+        "launch": {
+          "default": false,
+          "description": "Also exit, relaunch and time the app on the device (needs a device; restarts the app)",
+          "type": "boolean"
+        },
+        "appId": {
+          "default": "dev",
+          "description": "launch: app id (default \"dev\")",
+          "type": "string"
+        },
+        "launchTimeoutMs": {
+          "default": 30000,
+          "description": "launch: how long to wait for the launch beacons (default 30000)",
+          "type": "integer",
+          "minimum": 5000,
+          "maximum": 120000
+        }
+      },
+      "required": [
+        "rootDir"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
     "name": "roku_discover",
     "title": "Discover LAN devices",
     "description": "Scan the local network for Roku devices using SSDP discovery. Returns a list of all found devices with their IP addresses. LAN only: for Roku Cloud Emulator devices use roku_rce_list_devices.",
@@ -288,6 +353,80 @@
       },
       "required": [
         "appId"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "roku_deep_link",
+    "title": "Deep link (launch or input)",
+    "description": "Deep-link contentId + mediaType into a channel the way Roku certification tests it: via \"launch\" (ECP launch: starts the app, or resumes it with Instant Resume) or via \"input\" (ECP input: the running app gets an roInputEvent; needs supports_input_launch=1). With verifyPlaybackMs it then polls query/media-player until playback reaches \"play\" (or reports an error) and returns how long that took, e.g. 8000 to check that a movie or episode link starts playing without key presses. Check the screen too: a link to a series should land on its details page, not play.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "IP address or hostname of a Roku device on the LAN. Takes precedence over rceDevice and ROKU_RCE_DEVICE.",
+          "type": "string"
+        },
+        "rceDevice": {
+          "description": "Roku Cloud Emulator Cloud Device id or exact name (defaults to ROKU_RCE_DEVICE). The device must have a running Run (see roku_rce_start).",
+          "type": "string"
+        },
+        "appId": {
+          "default": "dev",
+          "description": "Channel id (default \"dev\"; ignored for via \"input\", which goes to the foreground app)",
+          "type": "string"
+        },
+        "contentId": {
+          "type": "string",
+          "description": "Content id the channel looks up"
+        },
+        "mediaType": {
+          "type": "string",
+          "description": "Roku deep-link mediaType, e.g. movie, episode, series, season, shortFormVideo, tvSpecial, live"
+        },
+        "params": {
+          "description": "Extra parameters sent with contentId and mediaType",
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "via": {
+          "default": "launch",
+          "description": "\"launch\" (default) or \"input\" (into the running app)",
+          "type": "string",
+          "enum": [
+            "launch",
+            "input"
+          ]
+        },
+        "restart": {
+          "default": false,
+          "description": "launch only: exit the app first (as roku_launch restart). An Instant Resume app then resumes instead of cold-starting; redeploy for a cold start",
+          "type": "boolean"
+        },
+        "verifyPlaybackMs": {
+          "default": 0,
+          "description": "Poll the media player for up to this many ms until it plays (0: do not check)",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120000
+        }
+      },
+      "required": [
+        "contentId",
+        "mediaType"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
@@ -987,6 +1126,250 @@
     }
   },
   {
+    "name": "roku_perf_query",
+    "title": "ECP performance query",
+    "description": "Read a Roku ECP developer query, parsed to JSON. kind: chanperf (CPU % and memory of the foreground app; since Roku OS 15.2 also raw /proc stat), texture-memory (r2d2-bitmaps: texture memory used/available/max and the largest loaded bitmaps), frame-rate (rendered graphics fps, OS 12+), object-counts (BrightScript objects by type, largest first, OS 13+), rendezvous (SceneGraph thread rendezvous events: action start, then read for the events since the last read, then stop) and beacons (app and media lifecycle beacons such as compile, splash and exit, as a timeline: start, read, stop; OS 12+). Tracking keeps at most 1000 events between reads. Needs developer mode; a Streaming Store app also needs a device keyed with its developer key. On a Roku Cloud Emulator device in \"Limited\" ECP mode these queries fail with a 403.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "IP address or hostname of a Roku device on the LAN. Takes precedence over rceDevice and ROKU_RCE_DEVICE.",
+          "type": "string"
+        },
+        "rceDevice": {
+          "description": "Roku Cloud Emulator Cloud Device id or exact name (defaults to ROKU_RCE_DEVICE). The device must have a running Run (see roku_rce_start).",
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "chanperf",
+            "texture-memory",
+            "frame-rate",
+            "object-counts",
+            "rendezvous",
+            "beacons"
+          ],
+          "description": "Which query"
+        },
+        "appId": {
+          "description": "App to query or track. chanperf and tracking default to the foreground app; object-counts to \"dev\"",
+          "type": "string"
+        },
+        "action": {
+          "default": "read",
+          "description": "rendezvous and beacons: start tracking, read queued events, or stop (default read)",
+          "type": "string",
+          "enum": [
+            "start",
+            "read",
+            "stop"
+          ]
+        },
+        "durationSeconds": {
+          "description": "chanperf: CPU averaging window in seconds",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "top": {
+          "default": 20,
+          "description": "texture-memory: how many of the largest bitmaps to list (default 20)",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 500
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "roku_app_state",
+    "title": "App state",
+    "description": "Read an app's state with ECP query/app-state (Roku OS 13+): \"active\" (in the foreground), \"background\" (suspended by Instant Resume) or \"inactive\". Use it to check Instant Resume: after ECP exit-app a suspended app reports \"background\", and the next launch resumes it instead of cold-starting. Needs developer mode; a Streaming Store app also needs a device keyed with its developer key. On a Roku Cloud Emulator device in \"Limited\" ECP mode these queries fail with a 403.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "IP address or hostname of a Roku device on the LAN. Takes precedence over rceDevice and ROKU_RCE_DEVICE.",
+          "type": "string"
+        },
+        "rceDevice": {
+          "description": "Roku Cloud Emulator Cloud Device id or exact name (defaults to ROKU_RCE_DEVICE). The device must have a running Run (see roku_rce_start).",
+          "type": "string"
+        },
+        "appId": {
+          "default": "dev",
+          "description": "App id (default \"dev\", the sideloaded channel)",
+          "type": "string"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "roku_registry",
+    "title": "Read or change the app registry",
+    "description": "Read, write or clear an app's registry (roRegistry: sign-in state, settings). read (default) uses ECP query/registry and returns each section, its keys and the bytes of registry space left; values are left out unless showValues is true, and even then keys or sections named like token, auth, session, password or secret come back redacted, as do JWTs, Bearer tokens, secret-named JSON fields and secret-named query parameters inside other values. When ECP refuses, read falls back to RTA for the dev channel (LAN devices only: on Roku Cloud Emulator, ECP registry reads answer \"Device not keyed\" and RCE does not bridge RTA's port 9000). write (values: section -> key -> string, or null to delete the key) and clear (sections, or all: true) change the running dev channel's registry through the RTA On-Device Component (deploy with roku_deploy rta=true), flush it, and read it back. Clearing sign-in sections signs the app out. Needs developer mode; a Streaming Store app also needs a device keyed with its developer key. On a Roku Cloud Emulator device in \"Limited\" ECP mode these queries fail with a 403.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "IP address or hostname of a Roku device on the LAN. Takes precedence over rceDevice and ROKU_RCE_DEVICE.",
+          "type": "string"
+        },
+        "rceDevice": {
+          "description": "Roku Cloud Emulator Cloud Device id or exact name (defaults to ROKU_RCE_DEVICE). The device must have a running Run (see roku_rce_start).",
+          "type": "string"
+        },
+        "action": {
+          "default": "read",
+          "description": "read (default), write or clear",
+          "type": "string",
+          "enum": [
+            "read",
+            "write",
+            "clear"
+          ]
+        },
+        "appId": {
+          "description": "read: app id (default \"dev\"). write and clear work on the dev channel only",
+          "type": "string"
+        },
+        "showValues": {
+          "default": false,
+          "description": "read: return values (secrets redacted) instead of key sizes",
+          "type": "boolean"
+        },
+        "values": {
+          "description": "write: { \"<section>\": { \"<key>\": \"<value>\" or null to delete } }",
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "sections": {
+          "description": "clear: section names to delete",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "all": {
+          "description": "clear: delete every section of the dev channel",
+          "type": "boolean"
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "roku_rrm_capture",
+    "title": "Roku Resource Monitor capture",
+    "description": "Record memory, graphics memory, CPU, SceneGraph nodes, frame rate, registry use, rendezvous and object bytes with Roku Resource Monitor 4.2+ in headless Data Collection Mode, and return the path and size of the session JSON it saved (open it in Resource Monitor to see the graphs). Takes at least about 2 minutes. Needs Resource Monitor installed on this computer (macOS: /Applications/roku-resource-monitor.app, or set ROKU_RRM_EXE). Resource Monitor writes its file on a timer (first after about 2 minutes, then every 60 s), so the call lasts until the first save after `seconds` (up to about seconds + 150 s) and the file covers whole save blocks: data after the last save is lost. LAN devices only: Resource Monitor takes a device IP, so Roku Cloud Emulator devices are refused. Not available in code mode.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "description": "IP address or hostname of a Roku device on the LAN. Takes precedence over rceDevice and ROKU_RCE_DEVICE.",
+          "type": "string"
+        },
+        "rceDevice": {
+          "description": "Roku Cloud Emulator Cloud Device id or exact name (defaults to ROKU_RCE_DEVICE). The device must have a running Run (see roku_rce_start).",
+          "type": "string"
+        },
+        "seconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 1800,
+          "description": "How long to sample, in seconds (10-1800)"
+        },
+        "file": {
+          "description": "Session file to write (.json). Defaults to a timestamped file in the OS temp folder",
+          "type": "string"
+        },
+        "appId": {
+          "description": "App to monitor (default \"dev\")",
+          "type": "string"
+        },
+        "panels": {
+          "description": "Panels to record (default all)",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "memory",
+              "graphics_memory",
+              "cpu",
+              "scenegraph_nodes",
+              "frame_rate",
+              "registry_usage",
+              "sgrendezvous",
+              "object_byte_count"
+            ]
+          }
+        },
+        "pollingIntervalSec": {
+          "description": "Seconds between samples (1-10, default 1)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      },
+      "required": [
+        "seconds"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
     "name": "roku_perfetto_enable",
     "title": "Enable Perfetto tracing",
     "description": "Enable Perfetto tracing for a Roku channel via ECP. Tracing starts automatically on each app launch, so relaunch the channel afterwards and then call roku_perfetto_start. Requires Roku OS 15.1+ on a LAN device (not supported on Roku Cloud Emulator). There is no disable command — enabled channels are cleared on reboot.",
@@ -1186,7 +1569,7 @@
   {
     "name": "roku_edit_node",
     "title": "Edit node fields",
-    "description": "Edit a SceneGraph node on the running dev channel at runtime by setting one or more fields. Uses the roku-test-automation (RTA) On-Device Component on TCP port 9000 — the same backend the SceneGraph Inspector in the vscode-brightscript-language extension uses. Requires RTA to be present in the running channel (see README \"Runtime UI Editing\"). nodeId can be either a `uiElementId` like \"RTA_1773\" (as shown by roku_query_sg_nodes) or a BrightScript scene-level `id`. Common fields: visible (boolean), translation ([x,y]), text (string), color (hex like \"0xRRGGBBAA\"), opacity (number 0..1). Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Edit a SceneGraph node on the running dev channel at runtime by setting one or more fields. Uses the roku-test-automation (RTA) On-Device Component on TCP port 9000 — the same backend the SceneGraph Inspector in the vscode-brightscript-language extension uses. Requires RTA to be present in the running channel (see README \"Runtime UI Editing\"). nodeId can be either a `uiElementId` like \"RTA_1773\" (as shown by roku_query_sg_nodes) or a BrightScript scene-level `id`. Common fields: visible (boolean), translation ([x,y]), text (string), color (hex like \"0xRRGGBBAA\"), opacity (number 0..1). Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device these tools fail: RCE does not bridge port 9000.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1246,7 +1629,7 @@
   {
     "name": "roku_set_node_visible",
     "title": "Set node visibility",
-    "description": "Show or hide a SceneGraph node by id via RTA setValue on the `visible` field. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Show or hide a SceneGraph node by id via RTA setValue on the `visible` field. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device these tools fail: RCE does not bridge port 9000.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1284,7 +1667,7 @@
   {
     "name": "roku_move_node",
     "title": "Move node",
-    "description": "Move a SceneGraph node to a new position by setting its `translation` field to [x, y]. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Move a SceneGraph node to a new position by setting its `translation` field to [x, y]. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device these tools fail: RCE does not bridge port 9000.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1327,7 +1710,7 @@
   {
     "name": "roku_focus_node",
     "title": "Focus node",
-    "description": "Set focus on a SceneGraph node by id via RTA focusNode. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Set focus on a SceneGraph node by id via RTA focusNode. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device these tools fail: RCE does not bridge port 9000.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1364,7 +1747,7 @@
   {
     "name": "roku_remove_node",
     "title": "Remove node",
-    "description": "Remove a SceneGraph node from its parent at runtime via RTA removeNode. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Remove a SceneGraph node from its parent at runtime via RTA removeNode. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device these tools fail: RCE does not bridge port 9000.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1397,7 +1780,7 @@
   {
     "name": "roku_create_node",
     "title": "Create node",
-    "description": "Create a new SceneGraph node at runtime and append it as a child of an existing node via RTA createChild. Subtype must be a SceneGraph node type registered for the running scene (e.g. Label, Rectangle, Poster, Group). Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Create a new SceneGraph node at runtime and append it as a child of an existing node via RTA createChild. Subtype must be a SceneGraph node type registered for the running scene (e.g. Label, Rectangle, Poster, Group). Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device these tools fail: RCE does not bridge port 9000.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1465,7 +1848,7 @@
   {
     "name": "roku_get_value",
     "title": "Get node field value",
-    "description": "Read a field value from a SceneGraph node at runtime via RTA getValue. Returns the value as JSON. Pass either nodeId+field, or a full keyPath like \"MainScene.rowList.0.title\". Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Read a field value from a SceneGraph node at runtime via RTA getValue. Returns the value as JSON. Pass either nodeId+field, or a full keyPath like \"MainScene.rowList.0.title\". Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device these tools fail: RCE does not bridge port 9000.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1515,7 +1898,7 @@
   {
     "name": "roku_observe_field",
     "title": "Observe node field",
-    "description": "Wait for a SceneGraph field to change (or match a specific value) via RTA onFieldChange (onFieldChangeOnce on an older On-Device Component). Returns when the observer fires; no change within timeoutMs is an error. Great for \"wait until video starts playing\" style assertions. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Wait for a SceneGraph field to change (or match a specific value) via RTA onFieldChange (onFieldChangeOnce on an older On-Device Component). Returns when the observer fires; no change within timeoutMs is an error. Great for \"wait until video starts playing\" style assertions. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device these tools fail: RCE does not bridge port 9000.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1572,7 +1955,7 @@
   {
     "name": "roku_count_nodes",
     "title": "Count SceneGraph nodes",
-    "description": "Count the nodes in the running scene graph through RTA getAllCount: the total and the count per subtype, largest first. Compare a count before and after a flow to spot leaked nodes. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Count the nodes in the running scene graph through RTA getAllCount: the total and the count per subtype, largest first. Compare a count before and after a flow to spot leaked nodes. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device these tools fail: RCE does not bridge port 9000.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1604,7 +1987,7 @@
   {
     "name": "roku_get_focus_chain",
     "title": "Get focus chain",
-    "description": "The focused node and all its ancestors from the scene down, e.g. \"MainScene > HomeScreen#home > RowList#rows\", through RTA storeNodeReferences and getFocusedNode. It walks the whole tree on the render thread, so call it between steps, not in a tight loop. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "The focused node and all its ancestors from the scene down, e.g. \"MainScene > HomeScreen#home > RowList#rows\", through RTA storeNodeReferences and getFocusedNode. It walks the whole tree on the render thread, so call it between steps, not in a tight loop. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device these tools fail: RCE does not bridge port 9000.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1630,7 +2013,7 @@
   {
     "name": "roku_get_node_tree",
     "title": "Get node tree",
-    "description": "The whole running scene graph through RTA storeNodeReferences, as a flat list: each node has its ref, its parentRef (-1 for the scene), subtype, id, and for renderable nodes visible, opacity and translation. boundingRects=true adds each node's sceneRect in scene coordinates; arrayGridChildren=true adds the item components inside RowList and MarkupGrid. Refs are valid for this answer only. It walks the whole tree on the render thread, and a big scene gives a big answer: prefer roku_get_focus_chain or roku_find_nodes_at_location for one question. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "The whole running scene graph through RTA storeNodeReferences, as a flat list: each node has its ref, its parentRef (-1 for the scene), subtype, id, and for renderable nodes visible, opacity and translation. boundingRects=true adds each node's sceneRect in scene coordinates; arrayGridChildren=true adds the item components inside RowList and MarkupGrid. Refs are valid for this answer only. It walks the whole tree on the render thread, and a big scene gives a big answer: prefer roku_get_focus_chain or roku_find_nodes_at_location for one question. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device these tools fail: RCE does not bridge port 9000.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1664,7 +2047,7 @@
   {
     "name": "roku_find_nodes_at_location",
     "title": "Find nodes at a location",
-    "description": "The rendered nodes whose bounding rect contains the point (x, y), topmost first, each with its path from the scene, e.g. \"MainScene > HomeScreen#home > Poster#hero\". Use it for overlaps: what covers a button, or what is under a point on a screenshot. Hidden or fully transparent nodes, and nodes under a hidden ancestor, are left out. Coordinates are in the scene's design resolution (the answer gives it), the same space as translation; scale screenshot pixels to it first. Built on RTA storeNodeReferences with bounding rects, like RTA's own findNodesAtLocation. Topmost order follows tree order, so it is approximate for items inside a RowList or MarkupGrid. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "The rendered nodes whose bounding rect contains the point (x, y), topmost first, each with its path from the scene, e.g. \"MainScene > HomeScreen#home > Poster#hero\". Use it for overlaps: what covers a button, or what is under a point on a screenshot. Hidden or fully transparent nodes, and nodes under a hidden ancestor, are left out. Coordinates are in the scene's design resolution (the answer gives it), the same space as translation; scale screenshot pixels to it first. Built on RTA storeNodeReferences with bounding rects, like RTA's own findNodesAtLocation. Topmost order follows tree order, so it is approximate for items inside a RowList or MarkupGrid. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device these tools fail: RCE does not bridge port 9000.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1702,7 +2085,7 @@
   {
     "name": "roku_read_component_m",
     "title": "Read a component's m",
-    "description": "Read a value from a component's `m` (its private state, e.g. m.readyForInteraction or m.videoPlayer.state) through RTA getComponentGlobalAAKeyPath. The component must include RTA_componentOperation: deploy with roku_deploy rta=true and list its XML in rtaComponents (the scene always gets it). Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Read a value from a component's `m` (its private state, e.g. m.readyForInteraction or m.videoPlayer.state) through RTA getComponentGlobalAAKeyPath. The component must include RTA_componentOperation: deploy with roku_deploy rta=true and list its XML in rtaComponents (the scene always gets it). Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device these tools fail: RCE does not bridge port 9000.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1739,7 +2122,7 @@
   {
     "name": "roku_responsiveness",
     "title": "Render-thread responsiveness",
-    "description": "Measure render-thread responsiveness (jank) through RTA: action=start begins tracking on the device, read returns the data, stop ends it. The tracking lives on the device, so start, interact, then read. RTA marks this API deprecated for its 3.0. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device port 9000 is reached through an RCE bridge, which is unverified.",
+    "description": "Measure render-thread responsiveness (jank) through RTA: action=start begins tracking on the device, read returns the data, stop ends it. The tracking lives on the device, so start, interact, then read. RTA marks this API deprecated for its 3.0. Address nodes by their uiElementId (RTA_<digits>) when the tree shows one, else by their BrightScript id (sent as \"#id\") or a key path like \"#details.#list\"; a name attribute is not addressable and returns OK while changing nothing. Verify every change with roku_get_value: OK alone is not proof. On a Roku Cloud Emulator device these tools fail: RCE does not bridge port 9000.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1906,6 +2289,10 @@
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
         },
+        "firmwareVersionId": {
+          "description": "Firmware to boot, by id from roku_rce_status firmwareVersions (for example a next-release build, to test an OS update before it ships). Defaults to the firmware RCE picks.",
+          "type": "string"
+        },
         "maxRuntimeMinutes": {
           "default": 60,
           "description": "RCE ends the Run on its own after this many minutes (default 60, at most 240). This cap is the only automatic stop.",
@@ -1949,7 +2336,7 @@
   {
     "name": "roku_rce_status",
     "title": "RCE Cloud Device status",
-    "description": "Show a Roku Cloud Emulator Cloud Device: Run state, cost so far, auto-stop time, whether this server started the Run, and its Snapshots. Free to call. Billing: a Roku Cloud Emulator Run costs $0.20 per hour, billed per minute from the start request. RCE never stops an idle Run (only the max runtime cap ends it), so always call roku_rce_stop when you are done.",
+    "description": "Show a Roku Cloud Emulator Cloud Device: Run state, cost so far, auto-stop time, whether this server started the Run, its Snapshots, and the firmware versions RCE offers for its device type (for roku_rce_start firmwareVersionId). Free to call. Billing: a Roku Cloud Emulator Run costs $0.20 per hour, billed per minute from the start request. RCE never stops an idle Run (only the max runtime cap ends it), so always call roku_rce_stop when you are done.",
     "inputSchema": {
       "type": "object",
       "properties": {

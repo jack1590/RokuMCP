@@ -626,3 +626,24 @@ export function responsiveness(
     return rest;
   });
 }
+
+/** Throws the RTA error a reply carries, else returns the reply. */
+function rtaOk(json: RtaResponse): RtaResponse {
+  if (isRtaError(json)) throw new RokuError('rta_error', `RTA error: ${JSON.stringify(json.error)}`);
+  return json;
+}
+
+/** Reads registry sections through RTA (all of them when `values` is empty): the fallback when ECP query/registry is refused. */
+export async function registryReadRta(options: TargetParams): Promise<Record<string, Record<string, string>>> {
+  return rtaOk(await rta(options, (client) => client.send('readRegistry', { values: {} }))).values ?? {};
+}
+
+/** Writes registry keys through RTA and flushes; a null value deletes that key. */
+export async function registryWrite(options: TargetParams & { values: Record<string, Record<string, string | null>> }): Promise<void> {
+  rtaOk(await rta(options, (client) => client.send('writeRegistry', { values: options.values })));
+}
+
+/** Deletes registry sections through RTA and flushes; `all` deletes every section of the app. */
+export async function registryClear(options: TargetParams & { sections?: string[]; all?: boolean }): Promise<void> {
+  rtaOk(await rta(options, (client) => client.send('deleteRegistrySections', { sections: options.sections ?? [], allowEntireRegistryDelete: options.all === true })));
+}

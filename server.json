@@ -1,0 +1,78 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.jack1590/RokuMCP",
+  "description": "Roku automation on LAN and Cloud Emulator: deploy, ECP, console, cert checks, profiling",
+  "repository": {
+    "url": "https://github.com/jack1590/RokuMCP",
+    "source": "github"
+  },
+  "version": "1.15.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "roku-mcp",
+      "version": "1.15.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "description": "IP address or hostname of the Roku device",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false,
+          "name": "ROKU_DEVICE_HOST"
+        },
+        {
+          "description": "Developer password for the Roku device",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": true,
+          "name": "ROKU_DEVICE_PASSWORD"
+        },
+        {
+          "description": "Roku Cloud Emulator (RCE) personal access token; required only for Cloud Devices",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": true,
+          "name": "ROKU_RCE_TOKEN"
+        },
+        {
+          "description": "Default RCE Cloud Device id or exact name",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false,
+          "name": "ROKU_RCE_DEVICE"
+        },
+        {
+          "description": "Developer password of the RCE Cloud Device",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": true,
+          "name": "ROKU_RCE_PASSWORD"
+        },
+        {
+          "description": "macOS audio input (name or index) that roku_listen records, such as an HDMI capture card",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false,
+          "name": "ROKU_AUDIO_DEVICE"
+        },
+        {
+          "description": "Path of Roku's Static Analysis tool (sca-cmd) for roku_cert_check; defaults to sca-cmd on PATH",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false,
+          "name": "ROKU_SCA_CMD"
+        },
+        {
+          "description": "Path of the Roku Resource Monitor executable for roku_rrm_capture; defaults to the standard install location",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false,
+          "name": "ROKU_RRM_EXE"
+        }
+      ]
+    }
+  ]
+}

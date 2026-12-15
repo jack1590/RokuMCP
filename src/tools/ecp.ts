@@ -139,6 +139,34 @@ export function registerEcpTools(server: McpServer): void {
   );
 
   server.registerTool(
+    'roku_deep_link',
+    {
+      title: 'Deep link (launch or input)',
+      annotations: WRITES,
+      description:
+        'Deep-link contentId + mediaType into a channel the way Roku certification tests it: via "launch" (ECP launch: starts the app, or resumes it with Instant Resume) or via "input" (ECP input: the running app gets an roInputEvent; needs supports_input_launch=1). ' +
+        'With verifyPlaybackMs it then polls query/media-player until playback reaches "play" (or reports an error) and returns how long that took, e.g. 8000 to check that a movie or episode link starts playing without key presses. Check the screen too: a link to a series should land on its details page, not play.',
+      inputSchema: {
+        ...targetParams,
+        appId: z.string().optional().default('dev').describe('Channel id (default "dev"; ignored for via "input", which goes to the foreground app)'),
+        contentId: z.string().describe('Content id the channel looks up'),
+        mediaType: z.string().describe('Roku deep-link mediaType, e.g. movie, episode, series, season, shortFormVideo, tvSpecial, live'),
+        params: z.record(z.string(), z.string()).optional().describe('Extra parameters sent with contentId and mediaType'),
+        via: z.enum(['launch', 'input']).optional().default('launch').describe('"launch" (default) or "input" (into the running app)'),
+        restart: z.boolean().optional().default(false).describe('launch only: exit the app first (as roku_launch restart). An Instant Resume app then resumes instead of cold-starting; redeploy for a cold start'),
+        verifyPlaybackMs: z.number().int().min(0).max(120000).optional().default(0).describe('Poll the media player for up to this many ms until it plays (0: do not check)'),
+      },
+    },
+    async (params) => {
+      try {
+        return ok(jsonify(await sdk.deepLink(params)));
+      } catch (error) {
+        return fail('Deep link failed', error);
+      }
+    }
+  );
+
+  server.registerTool(
     'roku_query_device_info',
     {
       title: 'Query device info',

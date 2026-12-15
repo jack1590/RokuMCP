@@ -15,6 +15,7 @@ Work in small steps: observe, act, wait, verify. Never check the screen right af
 4. Verify: `roku_find_node` (by `nodeId`, or `attr` + `value`) or `roku_get_focused_node`. For video, `roku_query_media_player`: `state` is `play`, `pause`, `buffer`, `stop` or `none`, with `position`, `duration` and `error`.
 5. Take one more `roku_screenshot` only when the visual state matters.
 6. For accessibility checks, `roku_listen keys=[...]` presses the keys and returns what Audio Guide said after each one (macOS 26+ with a USB HDMI capture card; see AGENTS.md).
+7. For deep links, `roku_deep_link contentId=<id> mediaType=<type> verifyPlaybackMs=8000` sends the link (add `via=input` for a running app) and reports whether playback started; `roku_app_state` tells whether the app is active, suspended or closed.
 
 ### In code mode (`roku_run`)
 

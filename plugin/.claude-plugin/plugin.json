@@ -1,7 +1,7 @@
 {
   "name": "roku-mcp",
-  "description": "Unofficial. Roku device automation for Claude Code on LAN dev devices and Roku Cloud Emulator (RCE) Cloud Devices: sideload deploy, ECP remote control, screenshots, debug console, runtime SceneGraph UI editing, Audio Guide speech capture (macOS), BrightScript and Perfetto profiling, and stream failure diagnosis. Not affiliated with or endorsed by Roku, Inc.",
-  "version": "1.14.0",
+  "description": "Unofficial. Roku device automation for Claude Code on LAN dev devices and Roku Cloud Emulator (RCE) Cloud Devices: sideload deploy, ECP remote control, screenshots, debug console, runtime SceneGraph UI editing, Audio Guide speech capture (macOS), certification preflight and deep-link checks, app registry, BrightScript, Perfetto and Resource Monitor profiling, and stream failure diagnosis. Not affiliated with or endorsed by Roku, Inc.",
+  "version": "1.15.0",
   "author": {
     "name": "jack1590"
   },
@@ -49,6 +49,18 @@
       "type": "string",
       "title": "Audio input for roku_listen",
       "description": "Optional. macOS audio input (name or index) that roku_listen records, such as an HDMI capture card. Leave empty to pick the first capture card found by name.",
+      "sensitive": false
+    },
+    "ROKU_SCA_CMD": {
+      "type": "string",
+      "title": "Roku sca-cmd path for roku_cert_check",
+      "description": "Optional. Path of Roku's Static Analysis command line tool (sca-cmd). Leave empty to use sca-cmd from PATH, or skip it.",
+      "sensitive": false
+    },
+    "ROKU_RRM_EXE": {
+      "type": "string",
+      "title": "Roku Resource Monitor executable for roku_rrm_capture",
+      "description": "Optional. Path of the Roku Resource Monitor executable. Leave empty for the standard install location.",
       "sensitive": false
     }
   },
