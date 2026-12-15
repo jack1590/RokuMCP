@@ -54,7 +54,7 @@ Device-facing tools accept `host` and `rceDevice` (a Roku Cloud Emulator Cloud D
 4. The `ROKU_DEVICE_HOST` environment variable, or its aliases `ROKU_IP`, `ROKU_HOST` and `ROKU_DEV_TARGET` (also read from a project-local `.env`).
 5. SSDP auto-discovery on the LAN, which resolves the host only.
 
-The password comes from the `password` parameter first. For a Cloud Device it then falls back to `ROKU_RCE_PASSWORD` and then to `ROKU_DEVICE_PASSWORD`; for a LAN device it falls back to `ROKU_DEVICE_PASSWORD` (or its aliases `ROKU_DEV_PASSWORD` and `ROKU_PASSWORD`) and never reads `ROKU_RCE_PASSWORD`.
+The password comes from the `password` parameter first. For a Cloud Device it then falls back to `ROKU_RCE_PASSWORD` and then to `ROKU_DEVICE_PASSWORD`; for a LAN device it falls back to `ROKU_DEVICE_PASSWORD` (or its aliases `ROKU_DEV_PASSWORD` and `ROKU_PASSWORD`) only when the device is the one set in `ROKU_DEVICE_HOST` (or its aliases), and never reads `ROKU_RCE_PASSWORD`. Any other `host`, and a host found by SSDP, needs the `password` parameter: the configured password is never sent to it.
 
 If a tool returns "Could not resolve the Roku device hostname", "No Roku device found" or "developer password is required", surface the missing piece to the user; do not invent an IP address, a Cloud Device or a password.
 

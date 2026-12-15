@@ -37,7 +37,7 @@ export const targetParams = {
 export const passwordParam = z
   .string()
   .optional()
-  .describe('Developer password. Defaults to ROKU_RCE_PASSWORD for a Cloud Device, and to ROKU_DEVICE_PASSWORD (or its aliases) otherwise.');
+  .describe('Developer password. Defaults to ROKU_RCE_PASSWORD for a Cloud Device, and to ROKU_DEVICE_PASSWORD (or its aliases) only for the device set in ROKU_DEVICE_HOST; another host needs this parameter.');
 
 // Tool annotation presets (MCP defaults destructiveHint to true, so it is always set explicitly).
 export const READ_ONLY = { readOnlyHint: true, destructiveHint: false } as const;
@@ -60,9 +60,22 @@ export function pickTarget(params: TargetParams, env: NodeJS.ProcessEnv = proces
   return { kind: 'lan', host: envHost(env) };
 }
 
-/** Cloud Devices: param > ROKU_RCE_PASSWORD > device password env. LAN devices never read ROKU_RCE_PASSWORD. */
-export function pickPassword(kind: 'lan' | 'rce', param?: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
-  return kind === 'rce' ? rcePassword(param, env) : param || envPassword(env);
+const normHost = (h: string) => h.trim().toLowerCase().replace(/^\[(.*)\]$/, '$1');
+
+/** True when host is the device configured in ROKU_DEVICE_HOST (or an alias). */
+export function isConfiguredHost(host: string | undefined, env: NodeJS.ProcessEnv = process.env): boolean {
+  const configured = envHost(env);
+  return !!host && !!configured && normHost(host) === normHost(configured);
+}
+
+/**
+ * Cloud Devices: param > ROKU_RCE_PASSWORD > device password env. LAN devices never read ROKU_RCE_PASSWORD,
+ * and get the device password env only when `host` is the configured device (GHSA-62m6-7p56-8h68):
+ * a per-call or discovered host must not receive it.
+ */
+export function pickPassword(kind: 'lan' | 'rce', param?: string, env: NodeJS.ProcessEnv = process.env, host?: string): string | undefined {
+  if (kind === 'rce') return rcePassword(param, env);
+  return param || (isConfiguredHost(host, env) ? envPassword(env) : undefined);
 }
 
 /** One resolved device, LAN or Roku Cloud Emulator, behind the same calls. */
@@ -99,9 +112,9 @@ export function setHostDiscovery(fn: () => Promise<string | null>): void {
 
 export async function resolveTarget(params: TargetParams, options: { needPassword?: boolean } = {}): Promise<RokuTarget> {
   const choice = pickTarget(params);
-  const password = pickPassword(choice.kind, params.password);
 
   if (choice.kind === 'rce') {
+    const password = pickPassword('rce', params.password);
     if (options.needPassword && !password) {
       throw new RokuError('password_required', 'The Cloud Device developer password is required. Pass `password` or set ROKU_RCE_PASSWORD in your .env file.');
     }
@@ -127,7 +140,14 @@ export async function resolveTarget(params: TargetParams, options: { needPasswor
       `No Roku device found. Please provide the device IP as a parameter, ${HOST_HINT}, set ROKU_RCE_DEVICE (or pass rceDevice) for a Roku Cloud Emulator device, or make sure a Roku device is powered on and connected to the same network.`
     );
   }
+  const password = pickPassword('lan', params.password, process.env, host);
   if (options.needPassword && !password) {
+    if (envPassword()) {
+      throw new RokuError(
+        'password_required',
+        `The developer password in ROKU_DEVICE_PASSWORD (or its aliases) is used only for the device set in ROKU_DEVICE_HOST (or its aliases), and ${host} is not that device. Set ROKU_DEVICE_HOST to ${host} in your .env file, or pass \`password\` for that device.`
+      );
+    }
     throw new RokuError('password_required', `Roku developer password is required. Please provide the password as a parameter or ${PASSWORD_HINT}.`);
   }
   const ecp: RokuTarget['ecp'] = async (path, o) => {

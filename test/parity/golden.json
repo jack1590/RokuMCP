@@ -1515,7 +1515,7 @@
       "content": [
         {
           "type": "text",
-          "text": "Deploy failed: Connection refused at 127.0.0.1 (developer web installer, port 80) — the service is not listening. Verify the IP address is correct, the device is powered on, and the service is enabled."
+          "text": "Deploy failed: The developer password in ROKU_DEVICE_PASSWORD (or its aliases) is used only for the device set in ROKU_DEVICE_HOST (or its aliases), and 127.0.0.1 is not that device. Set ROKU_DEVICE_HOST to 127.0.0.1 in your .env file, or pass `password` for that device."
         }
       ],
       "isError": true
@@ -1606,7 +1606,7 @@
       "content": [
         {
           "type": "text",
-          "text": "Delete dev channel failed: Connection refused at 127.0.0.1 (developer web installer, port 80) — the service is not listening. Verify the IP address is correct, the device is powered on, and the service is enabled."
+          "text": "Delete dev channel failed: The developer password in ROKU_DEVICE_PASSWORD (or its aliases) is used only for the device set in ROKU_DEVICE_HOST (or its aliases), and 127.0.0.1 is not that device. Set ROKU_DEVICE_HOST to 127.0.0.1 in your .env file, or pass `password` for that device."
         }
       ],
       "isError": true
@@ -1690,7 +1690,7 @@
       "content": [
         {
           "type": "text",
-          "text": "Screenshot failed: Connection refused at 127.0.0.1 (developer web installer, port 80) — the service is not listening. Verify the IP address is correct, the device is powered on, and the service is enabled."
+          "text": "Screenshot failed: The developer password in ROKU_DEVICE_PASSWORD (or its aliases) is used only for the device set in ROKU_DEVICE_HOST (or its aliases), and 127.0.0.1 is not that device. Set ROKU_DEVICE_HOST to 127.0.0.1 in your .env file, or pass `password` for that device."
         }
       ],
       "isError": true

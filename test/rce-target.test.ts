@@ -10,11 +10,12 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { RceClient, RceError } from 'roku-rce';
-import { pickTarget, pickPassword, resolveTarget, friendlyError } from '../src/roku-config.js';
+import { pickTarget, pickPassword, resolveTarget, friendlyError, setHostDiscovery } from '../src/roku-config.js';
+import { discoverFirstHost } from '../src/discovery.js';
 import { setRceClientFactory, type RceClientLike } from '../src/rce.js';
 import { TOOL_GROUPS } from '../src/tools/index.js';
 
-const RCE_VARS = ['ROKU_RCE_DEVICE', 'ROKU_RCE_PASSWORD', 'ROKU_RCE_TOKEN', 'ROKU_DEVICE_HOST', 'ROKU_DEVICE_PASSWORD'];
+const RCE_VARS = ['ROKU_RCE_DEVICE', 'ROKU_RCE_PASSWORD', 'ROKU_RCE_TOKEN', 'ROKU_DEVICE_HOST', 'ROKU_IP', 'ROKU_HOST', 'ROKU_DEV_TARGET', 'ROKU_DEVICE_PASSWORD', 'ROKU_DEV_PASSWORD', 'ROKU_PASSWORD'];
 
 /** Runs fn with only the given ROKU_* vars set, restoring the environment afterwards. */
 async function withEnv(vars: Record<string, string>, fn: () => Promise<void>): Promise<void> {
@@ -69,8 +70,35 @@ test('password precedence; LAN targets never read ROKU_RCE_PASSWORD', () => {
   assert.equal(pickPassword('rce', 'param', env), 'param');
   assert.equal(pickPassword('rce', undefined, env), 'rce');
   assert.equal(pickPassword('rce', undefined, { ROKU_DEV_PASSWORD: 'alias' }), 'alias');
-  assert.equal(pickPassword('lan', undefined, env), 'lan');
-  assert.equal(pickPassword('lan', undefined, { ROKU_RCE_PASSWORD: 'rce' }), undefined);
+  assert.equal(pickPassword('lan', undefined, { ...env, ROKU_DEVICE_HOST: '10.0.0.5' }, '10.0.0.5'), 'lan');
+  assert.equal(pickPassword('lan', undefined, { ROKU_RCE_PASSWORD: 'rce', ROKU_DEVICE_HOST: '10.0.0.5' }, '10.0.0.5'), undefined);
+});
+
+test('GHSA-62m6-7p56-8h68: the configured password goes only to the configured host', async () => {
+  const env = { ROKU_IP: 'Roku.Local', ROKU_DEV_PASSWORD: 'secret' };
+  assert.equal(pickPassword('lan', undefined, env, 'roku.local'), 'secret');
+  assert.equal(pickPassword('lan', undefined, { ROKU_IP: '[::1]', ROKU_PASSWORD: 'secret' }, '::1'), 'secret');
+  assert.equal(pickPassword('lan', undefined, env, '203.0.113.9'), undefined);
+  assert.equal(pickPassword('lan', undefined, { ROKU_DEV_PASSWORD: 'secret' }, '10.0.0.5'), undefined);
+  assert.equal(pickPassword('lan', 'mine', env, '203.0.113.9'), 'mine');
+
+  await withEnv(env, async () => {
+    assert.equal((await resolveTarget({}, { needPassword: true })).password, 'secret');
+    assert.equal((await resolveTarget({ host: 'roku.local' }, { needPassword: true })).password, 'secret');
+    await assert.rejects(resolveTarget({ host: '203.0.113.9' }, { needPassword: true }), (e: Error) => /used only for the device set in ROKU_DEVICE_HOST/.test(e.message) && !e.message.includes('secret'));
+    const own = await resolveTarget({ host: '203.0.113.9', password: 'theirs' }, { needPassword: true });
+    assert.equal(own.password, 'theirs');
+    assert.equal((await resolveTarget({ host: '203.0.113.9' })).password, undefined);
+  });
+  // A host found by SSDP is not configured either.
+  setHostDiscovery(async () => '192.168.1.77');
+  try {
+    await withEnv({ ROKU_DEVICE_PASSWORD: 'secret' }, async () => {
+      await assert.rejects(resolveTarget({}, { needPassword: true }), /192\.168\.1\.77 is not that device/);
+    });
+  } finally {
+    setHostDiscovery(discoverFirstHost);
+  }
 });
 
 test('an RCE target routes ECP, keys and ports through the Instance API', async () => {

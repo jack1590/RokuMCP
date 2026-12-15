@@ -252,7 +252,7 @@ The script runs in a separate Node.js process started with the [permission model
   - **Network:** the script can open network connections (Node 22 does not restrict them). It never sees tokens or passwords, but it can send anything it can read (any non-secret file in the working directory, captured logs, UI dumps) to any host, and reach local services.
   - **Memory:** the heap limit does not count `ArrayBuffer` memory, so a script can allocate large buffers until its timeout.
   - **Calls in progress:** a device call already in progress when the run times out still finishes.
-  - **Device hosts:** `host` must be a plain address (no port or path). As with the tools, a deploy to a host the script names uses the configured password, and deploy, delete, screenshot, `perfetto.enable` and live stream capture only time out when that host goes quiet, so a host that keeps sending slowly holds the call open (each still holds a queue slot for at most 60 s).
+  - **Device hosts:** `host` must be a plain address (no port or path). As with the tools, the configured password goes only to the host set in `ROKU_DEVICE_HOST`: deploy, delete, screenshot and live stream capture on another host need a `password` from the caller. Deploy, delete, screenshot, `perfetto.enable` and live stream capture only time out when that host goes quiet, so a host that keeps sending slowly holds the call open (each still holds a queue slot for at most 60 s).
   - **Windows:** not tested yet.
   - **Large profiles:** parsing a multi-hundred-MB `.bsprof` is synchronous and blocks the server until it finishes; the `roku_run` timeout cannot interrupt it. A script cannot set `filterFile` (minimatch backtracks on long names); use `filterModule` or filter the report in the script.
   - **Leftover waits:** a script that starts waits without awaiting them (for example `rta.observe` with a long timeout) leaves them running after it returns, for up to 300 s. Many such runs can fill the 64 shared wait slots, and later runs' waits then queue until those end; the timeout message says when calls were waiting for a slot.
@@ -310,7 +310,7 @@ Device-facing tools accept a `host` parameter and an `rceDevice` parameter, whic
 
 ### Auto-discovery
 
-If no host is configured and no `host` parameter is provided, the server discovers Roku devices on the local network using SSDP and uses the first one found. You can also use the `roku_discover` tool to list all available devices. The password cannot be discovered and must still be configured.
+If no host is configured and no `host` parameter is provided, the server discovers Roku devices on the local network using SSDP and uses the first one found. You can also use the `roku_discover` tool to list all available devices. The password cannot be discovered, and `ROKU_DEVICE_PASSWORD` is sent only to the device set in `ROKU_DEVICE_HOST` (or its aliases): to deploy to a discovered device or to a `host` parameter that names another device, set `ROKU_DEVICE_HOST` to it or pass `password` on the call.
 
 ### `.env` file support
 

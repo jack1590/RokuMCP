@@ -51,4 +51,5 @@ wait $! && cat capture.json
 | `reason: "timeout"` after `roku_launch restart=true` | Instant resume: no startup code ran | Use `roku_deploy` for a cold start |
 | "Capture already active" or console connect refused | Port 8085 holds one client | `roku_console_capture_stop`, or detach the other client |
 | "developer password is required" | No password in the environment | Ask the user to set `ROKU_DEVICE_PASSWORD` (or `ROKU_RCE_PASSWORD`) in `.env` |
+| "is used only for the device set in ROKU_DEVICE_HOST" | `host` names another device than `ROKU_DEVICE_HOST` | Ask the user to set `ROKU_DEVICE_HOST` to it, or to give that device's password |
 | "stagingDir must not be rootDir, inside it, or contain it" | roku-deploy empties and deletes the staging folder | Leave `stagingDir` unset |

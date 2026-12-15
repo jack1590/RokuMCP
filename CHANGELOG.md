@@ -20,6 +20,9 @@
 ### Fixed
 - The bundled RTA component answered a registry delete with no sections twice (an error, then OK); it now stops after the error.
 
+### Security
+- `ROKU_DEVICE_PASSWORD` (and its aliases) is now sent only to the device set in `ROKU_DEVICE_HOST` (or its aliases). Before, a `host` parameter that named another address made `roku_deploy`, `roku_delete_dev_channel`, `roku_screenshot` and `roku_diagnose_stream` (`captureLive`), in code mode too, authenticate to that address with the configured password; `roku_deploy` also uploaded the app package there. A call to another host, or to a device found by SSDP, now needs its own `password`, or `ROKU_DEVICE_HOST` set to that device. Advisory [GHSA-62m6-7p56-8h68](https://github.com/jack1590/RokuMCP/security/advisories/GHSA-62m6-7p56-8h68). Reported by Dmitry Sergeev (https://github.com/SergeevDmitry), found with mcp-scanner (https://github.com/devlab-group/mcp-scanner).
+
 ## [1.14.0] - 2026-12-14
 
 ### Added

@@ -15,7 +15,7 @@
           "type": "string"
         },
         "password": {
-          "description": "Developer password. Defaults to ROKU_RCE_PASSWORD for a Cloud Device, and to ROKU_DEVICE_PASSWORD (or its aliases) otherwise.",
+          "description": "Developer password. Defaults to ROKU_RCE_PASSWORD for a Cloud Device, and to ROKU_DEVICE_PASSWORD (or its aliases) only for the device set in ROKU_DEVICE_HOST; another host needs this parameter.",
           "type": "string"
         },
         "rootDir": {
@@ -78,7 +78,7 @@
           "type": "string"
         },
         "password": {
-          "description": "Developer password. Defaults to ROKU_RCE_PASSWORD for a Cloud Device, and to ROKU_DEVICE_PASSWORD (or its aliases) otherwise.",
+          "description": "Developer password. Defaults to ROKU_RCE_PASSWORD for a Cloud Device, and to ROKU_DEVICE_PASSWORD (or its aliases) only for the device set in ROKU_DEVICE_HOST; another host needs this parameter.",
           "type": "string"
         }
       },
@@ -727,7 +727,7 @@
           "type": "string"
         },
         "password": {
-          "description": "Developer password. Defaults to ROKU_RCE_PASSWORD for a Cloud Device, and to ROKU_DEVICE_PASSWORD (or its aliases) otherwise.",
+          "description": "Developer password. Defaults to ROKU_RCE_PASSWORD for a Cloud Device, and to ROKU_DEVICE_PASSWORD (or its aliases) only for the device set in ROKU_DEVICE_HOST; another host needs this parameter.",
           "type": "string"
         },
         "outDir": {
@@ -2242,7 +2242,7 @@
           "type": "string"
         },
         "password": {
-          "description": "Developer password. Defaults to ROKU_RCE_PASSWORD for a Cloud Device, and to ROKU_DEVICE_PASSWORD (or its aliases) otherwise.",
+          "description": "Developer password. Defaults to ROKU_RCE_PASSWORD for a Cloud Device, and to ROKU_DEVICE_PASSWORD (or its aliases) only for the device set in ROKU_DEVICE_HOST; another host needs this parameter.",
           "type": "string"
         }
       },
