@@ -12,7 +12,7 @@
 - `roku_rce_start` takes `firmwareVersionId`, and `roku_rce_status` lists the firmware versions RCE offers for the device type (and each Snapshot's firmware), so a next-release build can be tested early.
 - `roku_rrm_capture` and `roku_cert_check` send progress notifications while they run; cancelling `roku_cert_check` (or ending its `roku_run` script) stops `sca-cmd` and the launch timing.
 - CI (`.github/workflows/ci.yml`): tests on Linux and macOS (Node 22 and 24), the certification and perf tests on Windows (including `sca-cmd.bat` through `cmd.exe`), and a version-field check on every push. `scripts/version.mjs set|check` updates and checks the version in all 9 files that carry it.
-- Release workflow (`.github/workflows/release.yml`): pushing a `vX.Y.Z` tag publishes to npm with provenance (npm trusted publishing, no token), creates the GitHub release from the changelog, and publishes `server.json` to the MCP Registry. `server.json` is now committed.
+- Release workflow (`.github/workflows/release.yml`): pushing a `vX.Y.Z` tag builds, tests and stages the version on npm with provenance (npm trusted publishing, no token; staged publishing, so a maintainer approves it with 2FA), then creates the GitHub release from the changelog and publishes `server.json` to the MCP Registry once the version is live. `server.json` is now committed.
 
 ### Changed
 - Roku Cloud Emulator: the runtime UI editing tools now say RCE does not bridge port 9000. Tested with RTA running in the channel: RCE still answered 502. `roku_registry` read reports the RTA fallback's error along with the ECP one. On a Cloud Device, ECP registry reads answer "Device not keyed", so `roku_registry` works on LAN devices only.

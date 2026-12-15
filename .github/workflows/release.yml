@@ -1,7 +1,10 @@
 name: Release
 
-# Push a tag vX.Y.Z on master to publish. Every version field must already say X.Y.Z
+# Push a tag vX.Y.Z on master to release. Every version field must already say X.Y.Z
 # (node scripts/version.mjs set X.Y.Z) and CHANGELOG.md must have a dated [X.Y.Z] section.
+# npm uses staged publishing: this job stages the version, then waits until a maintainer approves
+# it (npmjs.com > roku-mcp > Staged packages, or `npm stage approve <id>`, both with 2FA).
+# The GitHub release and the MCP Registry entry follow once the version is live on npm.
 on:
   push:
     tags: ['v*']
@@ -23,11 +26,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      # Node 24 ships npm 11, which trusted publishing needs (11.5.1+).
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+      # Staged publishing needs npm 11.15.0+.
+      - run: npm install -g npm@^11.15.0
 
       - name: Check tag, versions and changelog
         run: |
@@ -39,15 +43,30 @@ jobs:
 
       - run: npm ci
 
-      # A clean dist: copy-assets never deletes stale files. npm publish rebuilds it (prepare) and runs the tests (prepublishOnly).
-      - name: Publish to npm
+      # A clean dist (copy-assets never deletes stale files), then the full suite.
+      - name: Build and test
+        run: |
+          rm -rf dist
+          npm run build
+          npm test
+
+      # Scripts already ran above (build, tests); --ignore-scripts keeps staging from rebuilding.
+      - name: Stage on npm
         run: |
           if npm view "roku-mcp@$VERSION" version >/dev/null 2>&1; then
             echo "roku-mcp@$VERSION is already on npm; skipping."
+          elif npm stage list roku-mcp 2>/dev/null | grep -Fq "$VERSION"; then
+            echo "roku-mcp@$VERSION is already staged; skipping."
           else
-            rm -rf dist
-            npm publish --provenance --access public
+            npm stage publish --provenance --access public --ignore-scripts
           fi
+
+      - name: Wait for approval on npmjs.com
+        timeout-minutes: 180
+        run: |
+          echo "::notice::Approve roku-mcp@$VERSION on npmjs.com (roku-mcp > Staged packages) or with npm stage approve <id>."
+          until npm view "roku-mcp@$VERSION" version >/dev/null 2>&1; do sleep 30; done
+          echo "roku-mcp@$VERSION is live."
 
       - name: GitHub release
         env:
