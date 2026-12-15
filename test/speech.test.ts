@@ -175,12 +175,19 @@ const hasSwift = supported && (() => {
   }
 })();
 
-test('transcribe: a spoken phrase comes back as timed words', { skip: !hasSwift && 'needs macOS 26+ and the Xcode command line tools', timeout: 600_000 }, async () => {
+test('transcribe: a spoken phrase comes back as timed words', { skip: !hasSwift && 'needs macOS 26+ and the Xcode command line tools', timeout: 600_000 }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'speech-test-'));
   try {
     const wav = path.join(dir, 'phrase.wav');
     execFileSync('say', ['-o', wav, '--data-format=LEI16@22050', 'Settings menu, button, three of eight'], { timeout: 30_000 });
-    const { words } = await transcribe(wav, 'en-US');
+    let words;
+    try {
+      ({ words } = await transcribe(wav, 'en-US'));
+    } catch (error) {
+      // CI Macs (and Macs without the speech model) have no on-device transcription.
+      if (/not available on this Mac/.test(String((error as Error).message))) return t.skip((error as Error).message);
+      throw error;
+    }
     const text = words.map((w) => w.text).join('').toLowerCase();
     for (const w of ['settings', 'menu', 'button']) assert.match(text, new RegExp(`\\b${w}\\b`));
     assert.ok(words.every((w, i) => w.end >= w.start && (i === 0 || w.start >= words[i - 1].start)));

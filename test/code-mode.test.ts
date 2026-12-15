@@ -543,7 +543,8 @@ test('review fixes 10: host check is linear, waits are limited per run, kept con
   let r = await run(`const t = async (f) => { try { return await f(); } catch (e) { return e.code; } };
     const bad = await t(() => roku.device.info({ host: ':'.repeat(100000) + '!' }));
     const good = [];
-    for (const host of ['192.168.1.20', 'roku-living.local', '[fe80::1]']) good.push(await t(() => roku.input.keypress({ host, key: 'Up' })));
+    // Local hosts fail fast; a LAN address can hang until a timeout on CI runners.
+    for (const host of ['127.0.0.1', 'localhost', '[::1]']) good.push(await t(() => roku.input.keypress({ host, key: 'Up' })));
     return { bad, good };`);
   assert.equal(r.ok, true, JSON.stringify(r.error));
   assert.equal((r.result as { bad: string }).bad, 'bad_args');
